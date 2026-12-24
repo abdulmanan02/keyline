@@ -1,7 +1,10 @@
 import { PrismaClient, type Role } from "@prisma/client";
 
 // Fixed ids and dates so demos and tests can rely on the data. Safe to run twice.
-const db = new PrismaClient();
+// Runs as the table owner, which row level security does not restrict.
+const datasourceUrl = process.env.DIRECT_DATABASE_URL;
+if (!datasourceUrl) throw new Error("DIRECT_DATABASE_URL is required to seed");
+const db = new PrismaClient({ datasourceUrl });
 
 const organizations = [
   { key: "acme", name: "Acme Property Management", city: "Leeds", postcode: "LS1 4AP" },

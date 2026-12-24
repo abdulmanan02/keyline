@@ -5,7 +5,7 @@ import GitHub from "next-auth/providers/github";
 import Nodemailer from "next-auth/providers/nodemailer";
 
 import { parseEnv } from "@/env";
-import { db } from "@/lib/db";
+import { db, prisma } from "@/lib/db";
 import { pickActiveMembership } from "@/lib/membership";
 
 const env = parseEnv(process.env);
@@ -21,17 +21,19 @@ const providers: Provider[] = [
 if (githubEnabled) providers.push(GitHub);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(db),
+  adapter: PrismaAdapter(prisma),
   session: { strategy: "database" },
   pages: { signIn: "/signin" },
   providers,
   callbacks: {
     async session({ session, user }) {
-      const rows = await db.membership.findMany({
-        where: { userId: user.id },
-        include: { organization: { select: { name: true } } },
-        orderBy: { createdAt: "asc" },
-      });
+      const rows = await db.$withRls({ userId: user.id }, (tx) =>
+        tx.membership.findMany({
+          where: { userId: user.id },
+          include: { organization: { select: { name: true } } },
+          orderBy: { createdAt: "asc" },
+        }),
+      );
       const memberships = rows.map((row) => ({
         organizationId: row.organizationId,
         organizationName: row.organization.name,

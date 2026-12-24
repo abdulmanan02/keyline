@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:deploy": "prisma migrate deploy && pnpm db:role",
+    "db:role": "node --env-file-if-exists=.env --import tsx scripts/setup-app-role.ts",
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force"
   },

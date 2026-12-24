@@ -28,7 +28,8 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://keyline:keyline@localhost:5432/keyline
+      DATABASE_URL: postgresql://keyline_app:keyline_app@localhost:5432/keyline
+      DIRECT_DATABASE_URL: postgresql://keyline:keyline@localhost:5432/keyline
       APP_URL: http://localhost:3000
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else
       EMAIL_SERVER_HOST: localhost

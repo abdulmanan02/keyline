@@ -1,21 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
-import { db } from "@/lib/db";
 
 import { ForbiddenError, guardErrorResponse, requireRole, UnauthorizedError } from "./guards";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db", () => ({ db: { membership: { findUnique: vi.fn() } } }));
+const { findUnique, withRls } = vi.hoisted(() => ({ findUnique: vi.fn(), withRls: vi.fn() }));
+vi.mock("@/lib/db", () => ({ db: { $withRls: withRls } }));
 
 const authMock = vi.mocked(auth as unknown as () => Promise<unknown>);
-const findUnique = vi.mocked(db.membership.findUnique as unknown as () => Promise<unknown>);
 
 describe("requireRole", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     authMock.mockResolvedValue({ user: { id: "u1" } });
     findUnique.mockResolvedValue({ role: "MANAGER" });
+    withRls.mockImplementation((_context: unknown, run: (tx: unknown) => unknown) =>
+      run({ membership: { findUnique } }),
+    );
   });
 
   it("returns the context when the role is allowed", async () => {
@@ -24,6 +26,10 @@ describe("requireRole", () => {
       organizationId: "org",
       role: "MANAGER",
     });
+    expect(withRls).toHaveBeenCalledWith(
+      { userId: "u1", organizationId: "org" },
+      expect.any(Function),
+    );
     expect(findUnique).toHaveBeenCalledWith({
       where: { userId_organizationId: { userId: "u1", organizationId: "org" } },
     });

@@ -25,9 +25,11 @@ export async function requireRole(organizationId: string, roles: readonly Role[]
   // Prisma drops undefined filters, so reject a missing id before querying.
   if (!organizationId) throw new ForbiddenError("Not allowed");
 
-  const membership = await db.membership.findUnique({
-    where: { userId_organizationId: { userId, organizationId } },
-  });
+  const membership = await db.$withRls({ userId, organizationId }, (tx) =>
+    tx.membership.findUnique({
+      where: { userId_organizationId: { userId, organizationId } },
+    }),
+  );
   if (!membership || !roles.includes(membership.role)) throw new ForbiddenError("Not allowed");
 
   return { userId, organizationId, role: membership.role };

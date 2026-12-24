@@ -4,7 +4,10 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // Restricted role the application runs as; row level security applies to it.
   url      = env("DATABASE_URL")
+  // Owner role, used only by migrations and the seed.
+  directUrl = env("DIRECT_DATABASE_URL")
 }
 
 enum Role {
