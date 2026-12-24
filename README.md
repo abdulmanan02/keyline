@@ -12,8 +12,13 @@ Needs Node 22+, pnpm 10 and Docker.
 ```sh
 cp .env.example .env
 docker compose up -d
-pnpm install && pnpm dev
+pnpm install && pnpm db:deploy && pnpm db:seed
+pnpm dev
 ```
+
+Open http://localhost:3000 and sign in as `owner@acme.test` (also `manager@`, `tenant@` and
+`partner@`, at `acme.test` or `birch.test`). The sign-in link arrives in Mailpit at
+http://localhost:8025.
 
 ## Checks
 
