@@ -21,6 +21,7 @@ model Organization {
   createdAt DateTime @default(now())
 
   memberships Membership[]
+  properties  Property[]
 }
 
 model User {
@@ -41,7 +42,58 @@ model Membership {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leases       Lease[]
 
   @@unique([userId, organizationId])
   @@index([organizationId])
+}
+
+model Property {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  addressLine    String
+  city           String
+  postcode       String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  units        Unit[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+}
+
+// Child rows carry organizationId so row level security can filter them directly.
+// The composite foreign keys stop a child from pointing into another organization.
+model Unit {
+  id             String   @id @default(cuid())
+  organizationId String
+  propertyId     String
+  label          String
+  createdAt      DateTime @default(now())
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  leases   Lease[]
+
+  @@unique([propertyId, label])
+  @@unique([id, organizationId])
+  @@index([organizationId])
+}
+
+model Lease {
+  id             String    @id @default(cuid())
+  organizationId String
+  unitId         String
+  tenantId       String
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+
+  unit   Unit       @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  tenant Membership @relation(fields: [tenantId, organizationId], references: [userId, organizationId], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([unitId])
+  @@index([tenantId])
 }
