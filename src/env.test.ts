@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+
+import { parseEnv } from "./env";
+
+const valid = {
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+  APP_URL: "http://localhost:3000",
+  AUTH_SECRET: "x".repeat(32),
+  EMAIL_SERVER_HOST: "localhost",
+  EMAIL_SERVER_PORT: "1025",
+  EMAIL_FROM: "no-reply@keyline.test",
+};
+
+describe("parseEnv", () => {
+  it("accepts a complete config and coerces the port", () => {
+    expect(parseEnv(valid).EMAIL_SERVER_PORT).toBe(1025);
+  });
+
+  it("names the variable that is wrong", () => {
+    expect(() => parseEnv({ ...valid, DATABASE_URL: "nope" })).toThrow(/DATABASE_URL/);
+  });
+
+  it("treats empty GitHub credentials as unset", () => {
+    expect(parseEnv({ ...valid, AUTH_GITHUB_ID: "", AUTH_GITHUB_SECRET: "" })).toMatchObject({
+      AUTH_GITHUB_ID: undefined,
+    });
+  });
+
+  it("rejects half-configured GitHub sign-in", () => {
+    expect(() => parseEnv({ ...valid, AUTH_GITHUB_ID: "id" })).toThrow(/AUTH_GITHUB/);
+  });
+});
