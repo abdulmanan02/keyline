@@ -1,0 +1,5 @@
+.next
+coverage
+pnpm-lock.yaml
+prisma/migrations
+/PROJECT_PLAN.md
