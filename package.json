@@ -57,5 +57,8 @@
       "unrs-resolver",
       "@tailwindcss/oxide"
     ]
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   }
 }
