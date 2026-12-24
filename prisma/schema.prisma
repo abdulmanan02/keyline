@@ -209,10 +209,12 @@ model Account {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
+  id                   String   @id @default(cuid())
+  sessionToken         String   @unique
+  userId               String
+  expires              DateTime
+  // Which organization the user is currently working in. Always re-checked against Membership.
+  activeOrganizationId String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
