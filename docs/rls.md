@@ -1,0 +1,80 @@
+# Row level security
+
+PostgreSQL limits which rows the application can see and change, so a query that forgets to filter
+by organization returns nothing it should not. The role checks in the application
+(`src/lib/guards.ts`) still apply; this is the second layer.
+
+## How it works
+
+| Piece                                                                                  | Where                              |
+| -------------------------------------------------------------------------------------- | ---------------------------------- |
+| The app connects as `keyline_app`, which owns no tables and cannot bypass policies     | `DATABASE_URL`                     |
+| Migrations and the seed connect as the owner, which policies do not restrict           | `DIRECT_DATABASE_URL`              |
+| `db.$withRls({ userId, organizationId }, tx => ...)` sets both ids for one transaction | `src/lib/rls.ts`                   |
+| Policies read those ids and look up the role in `Membership`                           | the `row_level_security` migration |
+
+Without a context, tenant tables look empty.
+
+```ts
+const { userId } = await requireRole(organizationId, ["OWNER", "MANAGER"]);
+const properties = await db.$withRls({ userId, organizationId }, (tx) => tx.property.findMany());
+```
+
+Use `tx` inside the callback. A query on `db` itself runs outside the transaction, without context.
+
+## Who can do what
+
+All rows are limited to the organization in context, except that users can always read their own
+memberships and the organizations they belong to.
+
+| Table              | Owner                | Manager              | Tenant                                       | Partner                                     |
+| ------------------ | -------------------- | -------------------- | -------------------------------------------- | ------------------------------------------- |
+| Organization       | read, rename         | read                 | read                                         | read                                        |
+| Membership         | full                 | read                 | own                                          | own                                         |
+| Property, Unit     | full                 | full                 | read, where they hold a lease                | read, where assigned a job                  |
+| Lease              | full                 | full                 | read own                                     | none                                        |
+| MaintenanceRequest | read, create, update | read, create, update | read own, create for a currently leased unit | read assigned                               |
+| RequestEvent       | read, add            | read, add            | on own requests: read, comment, attach       | on assigned requests: read, comment, attach |
+
+No role can delete a request, or edit or delete history. `src/lib/access-matrix.int.test.ts` checks
+this table against the database.
+
+## What it does not cover
+
+- `User`, `Account`, `Session` and `VerificationToken` have no policies, because sign-in has to read
+  them before there is a user. Do not put organization data in them.
+- The policies trust the ids the application sets. They protect against a missing filter or check,
+  not against someone who can run arbitrary SQL through the app.
+- They restrict rows, not columns. Which fields and status changes a role may make is the
+  application's job.
+- Foreign key checks and cascades ignore policies. Composite foreign keys keep children inside their
+  organization, and deleting a property removes its units, requests and history.
+- Tenants and partners cannot update requests yet. A feature that needs it must add a policy and a
+  matrix case.
+
+## Adding a table safely
+
+1. Give it an `organizationId`, an index, and a composite foreign key to its parent
+   (`[parentId, organizationId]`).
+2. Create the migration without applying it: `pnpm db:migrate --create-only --name add_thing`.
+3. In that SQL file, grant only what is needed, enable row level security and write the policies:
+
+   ```sql
+   GRANT SELECT, INSERT, UPDATE ON "Thing" TO keyline_app;
+   ALTER TABLE "Thing" ENABLE ROW LEVEL SECURITY;
+
+   CREATE POLICY staff_all ON "Thing"
+     USING ("organizationId" = app_org_id() AND app_is_staff())
+     WITH CHECK ("organizationId" = app_org_id() AND app_is_staff());
+   ```
+
+4. Apply it with `pnpm db:migrate`.
+5. Add the table to the fixtures and to the read and write matrices.
+
+A table with no grant is unreachable from the app, and the tests fail if a table lacks row level
+security. Two things to watch:
+
+- A subquery inside a policy is filtered by the other table's policies. If two tables' policies query
+  each other, PostgreSQL reports infinite recursion; use a `SECURITY DEFINER` function such as
+  `app_visible_unit_ids()`.
+- Do not use `FORCE ROW LEVEL SECURITY`. The helper functions rely on the owner being exempt.

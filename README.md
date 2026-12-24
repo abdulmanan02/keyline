@@ -26,6 +26,14 @@ http://localhost:8025.
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
+The tests include integration tests, so PostgreSQL must be running. They use their own database,
+`keyline_test`. `pnpm test:unit` runs without it.
+
+## Access control
+
+Roles are checked in the application and again by PostgreSQL row level security. See
+[docs/rls.md](docs/rls.md).
+
 ## Decision records
 
 See [docs/adr](docs/adr).

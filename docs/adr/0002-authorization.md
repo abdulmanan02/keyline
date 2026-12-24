@@ -1,6 +1,6 @@
 # 0002. Check authorization in the application and in the database
 
-Status: accepted
+Status: superseded by 0003
 
 ## Context
 
