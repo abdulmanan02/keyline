@@ -1,6 +1,6 @@
 import type { Invoice as InvoiceRow, Payment } from "@prisma/client";
 
-import { startPaymentAction } from "@/app/actions/payments";
+import { simulatePaymentAction, startPaymentAction } from "@/app/actions/payments";
 import { ActionForm } from "@/components/action-form";
 import { styles } from "@/components/styles";
 import { parseEnv } from "@/env";
@@ -41,6 +41,27 @@ export async function Invoice({ invoice, canPay }: Props) {
             <input type="hidden" name="invoiceId" value={invoice.id} />
             <input type="hidden" name="requestId" value={invoice.requestId} />
           </ActionForm>
+        )}
+        {gateway?.mode === "simulated" && payment && (
+          <div className="mt-3">
+            <p className={styles.muted}>No Stripe keys are set, so payments are simulated.</p>
+            <div className="mt-2 flex flex-wrap items-start gap-2">
+              {(["succeeded", "declined"] as const).map((outcome) => (
+                <ActionForm
+                  key={outcome}
+                  action={simulatePaymentAction}
+                  submitLabel={
+                    outcome === "succeeded" ? "Simulate payment" : "Simulate declined card"
+                  }
+                  secondary={outcome === "declined"}
+                >
+                  <input type="hidden" name="invoiceId" value={invoice.id} />
+                  <input type="hidden" name="requestId" value={invoice.requestId} />
+                  <input type="hidden" name="outcome" value={outcome} />
+                </ActionForm>
+              ))}
+            </div>
+          </div>
         )}
         {clientSecret && env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && (
           <div className="mt-3">

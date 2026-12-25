@@ -5,6 +5,8 @@ import { parseEnv } from "./env";
 const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
   APP_URL: "http://localhost:3000",
+  WORKER_DATABASE_URL: "postgresql://worker:pass@localhost:5432/db",
+  STRIPE_WEBHOOK_SECRET: "whsec_local_development_only",
   AUTH_SECRET: "x".repeat(32),
   EMAIL_SERVER_HOST: "localhost",
   EMAIL_SERVER_PORT: "1025",
@@ -39,6 +41,12 @@ describe("parseEnv", () => {
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x",
       }),
     ).toThrow(/test keys/);
+  });
+
+  it("refuses the development webhook secret on a public address", () => {
+    expect(() => parseEnv({ ...valid, APP_URL: "https://keyline.example" })).toThrow(
+      /webhook secret/,
+    );
   });
 
   it("rejects half-configured GitHub sign-in", () => {

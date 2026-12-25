@@ -1,7 +1,10 @@
 import { PrismaClient } from "@prisma/client";
 
-// Gives the application role the password from DATABASE_URL, so no password lives in a migration.
-const APP_ROLE = "keyline_app";
+// Gives the application roles the passwords from their URLs, so no password lives in a migration.
+const ROLES = [
+  ["DATABASE_URL", "keyline_app"],
+  ["WORKER_DATABASE_URL", "keyline_worker"],
+] as const;
 
 function required(name: string): string {
   const value = process.env[name];
@@ -10,18 +13,20 @@ function required(name: string): string {
 }
 
 async function main() {
-  const appUrl = new URL(required("DATABASE_URL"));
-  const password = decodeURIComponent(appUrl.password);
-  if (appUrl.username !== APP_ROLE || !password) {
-    throw new Error(`DATABASE_URL must use the ${APP_ROLE} role with a password`);
-  }
-
   const owner = new PrismaClient({ datasourceUrl: required("DIRECT_DATABASE_URL") });
   try {
-    // ALTER ROLE takes no bind parameters, so let PostgreSQL quote the literal.
-    const [row] = await owner.$queryRaw<{ statement: string }[]>`
-      SELECT format('ALTER ROLE keyline_app LOGIN PASSWORD %L', ${password}::text) AS statement`;
-    await owner.$executeRawUnsafe(row.statement);
+    for (const [variable, role] of ROLES) {
+      const url = new URL(required(variable));
+      const password = decodeURIComponent(url.password);
+      if (url.username !== role || !password) {
+        throw new Error(`${variable} must use the ${role} role with a password`);
+      }
+      // ALTER ROLE takes no bind parameters, so let PostgreSQL quote the values.
+      const [row] = await owner.$queryRaw<{ statement: string }[]>`
+        SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', ${role}::text, ${password}::text)
+          AS statement`;
+      await owner.$executeRawUnsafe(row.statement);
+    }
   } finally {
     await owner.$disconnect();
   }

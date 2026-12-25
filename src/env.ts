@@ -3,9 +3,15 @@ import { z } from "zod";
 const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 
+export function isLocal(url: string) {
+  return ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+}
+
 const envSchema = z
   .object({
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    WORKER_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    STRIPE_WEBHOOK_SECRET: z.string().min(16),
     APP_URL: z.url(),
     AUTH_SECRET: z.string().min(32),
     AUTH_GITHUB_ID: optionalString,
@@ -31,6 +37,10 @@ const envSchema = z
   .refine(
     (env) => Boolean(env.STRIPE_SECRET_KEY) === Boolean(env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY),
     { message: "Set both Stripe keys, or neither", path: ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"] },
+  )
+  .refine(
+    (env) => isLocal(env.APP_URL) || env.STRIPE_WEBHOOK_SECRET !== "whsec_local_development_only",
+    { message: "Use a real webhook secret outside localhost", path: ["STRIPE_WEBHOOK_SECRET"] },
   )
   .refine((env) => Boolean(env.AUTH_GITHUB_ID) === Boolean(env.AUTH_GITHUB_SECRET), {
     message: "Set both AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or neither",

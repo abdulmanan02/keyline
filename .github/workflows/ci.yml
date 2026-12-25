@@ -30,7 +30,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://keyline_app:keyline_app@localhost:5432/keyline
       DIRECT_DATABASE_URL: postgresql://keyline:keyline@localhost:5432/keyline
+      WORKER_DATABASE_URL: postgresql://keyline_worker:keyline_worker@localhost:5432/keyline
       APP_URL: http://localhost:3000
+      STRIPE_WEBHOOK_SECRET: whsec_local_development_only
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else
       EMAIL_SERVER_HOST: localhost
       EMAIL_SERVER_PORT: "1025"

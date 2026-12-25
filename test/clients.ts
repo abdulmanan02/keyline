@@ -4,9 +4,10 @@ import { testDatabaseUrls } from "./database-urls";
 import { rlsExtension } from "../src/lib/rls";
 import type { Actor } from "../src/lib/roles";
 
-const { appUrl, ownerUrl } = testDatabaseUrls();
+const { appUrl, workerUrl, ownerUrl } = testDatabaseUrls();
 
 export const owner = new PrismaClient({ datasourceUrl: ownerUrl });
+export const worker = new PrismaClient({ datasourceUrl: workerUrl });
 export const db = new PrismaClient({ datasourceUrl: appUrl }).$extends(rlsExtension);
 
 /** Run service code as one of the fixture users. */
@@ -24,4 +25,5 @@ export const fixtureActors = {
 export async function disconnect() {
   await owner.$disconnect();
   await db.$disconnect();
+  await worker.$disconnect();
 }

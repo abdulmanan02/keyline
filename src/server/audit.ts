@@ -10,8 +10,11 @@ type Entry = {
   after?: Prisma.InputJsonObject;
 };
 
+/** A null user is the system itself, for example a payment webhook. */
+type AuditActor = Pick<Actor, "organizationId"> & { userId: string | null };
+
 /** Record a change. Pass the transaction that makes the change, so both happen or neither. */
-export async function audit(tx: Prisma.TransactionClient, actor: Actor, entry: Entry) {
+export async function audit(tx: Prisma.TransactionClient, actor: AuditActor, entry: Entry) {
   // createMany has no RETURNING, so roles that cannot read the log can still write to it.
   await tx.auditLog.createMany({
     data: [{ ...entry, organizationId: actor.organizationId, actorId: actor.userId }],

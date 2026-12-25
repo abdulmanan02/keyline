@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 
-import type { Env } from "../../env";
+import { isLocal, type Env } from "../../env";
 import { DomainError } from "../errors";
 
 export type PaymentIntentInput = {
@@ -46,12 +46,10 @@ export const simulatedGateway: PaymentGateway = {
   clientSecret: async () => null,
 };
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-
 export function createPaymentGateway(env: Env): PaymentGateway {
   if (env.STRIPE_SECRET_KEY) return createStripeGateway(new Stripe(env.STRIPE_SECRET_KEY));
   // Never pretend to take money on a deployed site.
-  if (!LOCAL_HOSTS.includes(new URL(env.APP_URL).hostname)) {
+  if (!isLocal(env.APP_URL)) {
     throw new DomainError("Payments are not configured");
   }
   return simulatedGateway;

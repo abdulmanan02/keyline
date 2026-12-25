@@ -14,5 +14,9 @@ function toTestUrl(name: string): string {
 
 export function testDatabaseUrls() {
   if (existsSync(".env")) process.loadEnvFile(".env");
-  return { appUrl: toTestUrl("DATABASE_URL"), ownerUrl: toTestUrl("DIRECT_DATABASE_URL") };
+  return {
+    appUrl: toTestUrl("DATABASE_URL"),
+    workerUrl: toTestUrl("WORKER_DATABASE_URL"),
+    ownerUrl: toTestUrl("DIRECT_DATABASE_URL"),
+  };
 }
