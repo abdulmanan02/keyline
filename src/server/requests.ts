@@ -1,8 +1,9 @@
-import { Priority, RequestCategory, type Prisma } from "@prisma/client";
+import { Priority, RequestCategory, RequestStatus, type Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { DomainError } from "@/lib/errors";
-import type { Actor } from "@/lib/roles";
+import { canTransition, type Via } from "@/lib/request-status";
+import { isStaff, type Actor } from "@/lib/roles";
 import { slaDueDate } from "@/lib/sla";
 
 type Tx = Prisma.TransactionClient;
@@ -113,6 +114,84 @@ export async function addComment(
       actorId: actor.userId,
       type: "COMMENT",
       body,
+    },
+  });
+}
+
+export const transitionInput = z.object({
+  requestId: z.string().min(1),
+  to: z.enum(RequestStatus),
+});
+
+/** The only way a request's status changes. `via` is chosen by the caller's code, never by input. */
+export async function transitionRequest(
+  tx: Tx,
+  actor: Actor,
+  requestId: string,
+  to: RequestStatus,
+  via: Via = "manual",
+) {
+  const request = await findRequest(tx, actor, requestId);
+  const from = request.status;
+  if (!canTransition(actor.role, from, to, via)) {
+    throw new DomainError("That status change is not allowed");
+  }
+
+  // Match on the old status too, so two people acting at once cannot both succeed.
+  const { count } = await tx.maintenanceRequest.updateMany({
+    where: { id: requestId, status: from },
+    data: { status: to },
+  });
+  if (count === 0)
+    throw new DomainError("Someone else just changed this request. Reload the page.");
+
+  await tx.requestEvent.create({
+    data: {
+      organizationId: actor.organizationId,
+      requestId,
+      actorId: actor.userId,
+      type: "STATUS_CHANGE",
+      fromStatus: from,
+      toStatus: to,
+    },
+  });
+}
+
+export const assignInput = z.object({
+  requestId: z.string().min(1),
+  partnerId: z.string().min(1, "Choose a partner"),
+});
+
+export function listPartners(tx: Tx, actor: Actor) {
+  return tx.membership.findMany({
+    where: { organizationId: actor.organizationId, role: "PARTNER" },
+    include: { user: { select: { id: true, name: true, email: true } } },
+    orderBy: { user: { email: "asc" } },
+  });
+}
+
+export async function assignPartner(
+  tx: Tx,
+  actor: Actor,
+  { requestId, partnerId }: z.infer<typeof assignInput>,
+) {
+  if (!isStaff(actor.role)) throw new DomainError("Only managers can assign a partner");
+  const request = await findRequest(tx, actor, requestId);
+  if (request.status !== "NEW" && request.status !== "TRIAGED") {
+    throw new DomainError("The partner cannot be changed once a quote is in");
+  }
+  const partners = await listPartners(tx, actor);
+  const partner = partners.find((p) => p.userId === partnerId);
+  if (!partner) throw new DomainError("That person is not a partner here");
+
+  await tx.maintenanceRequest.update({ where: { id: requestId }, data: { partnerId } });
+  await tx.requestEvent.create({
+    data: {
+      organizationId: actor.organizationId,
+      requestId,
+      actorId: actor.userId,
+      type: "COMMENT",
+      body: `Assigned to ${partner.user.name ?? partner.user.email}`,
     },
   });
 }

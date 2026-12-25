@@ -27,14 +27,14 @@ Use `tx` inside the callback. A query on `db` itself runs outside the transactio
 All rows are limited to the organization in context, except that users can always read their own
 memberships and the organizations they belong to.
 
-| Table              | Owner                | Manager              | Tenant                                       | Partner                                     |
-| ------------------ | -------------------- | -------------------- | -------------------------------------------- | ------------------------------------------- |
-| Organization       | read, rename         | read                 | read                                         | read                                        |
-| Membership         | full                 | read                 | own                                          | own                                         |
-| Property, Unit     | full                 | full                 | read, where they hold a lease                | read, where assigned a job                  |
-| Lease              | full                 | full                 | read own                                     | none                                        |
-| MaintenanceRequest | read, create, update | read, create, update | read own, create for a currently leased unit | read assigned                               |
-| RequestEvent       | read, add            | read, add            | on own requests: read, comment, attach       | on assigned requests: read, comment, attach |
+| Table              | Owner                | Manager              | Tenant                                                         | Partner                                     |
+| ------------------ | -------------------- | -------------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| Organization       | read, rename         | read                 | read                                                           | read                                        |
+| Membership         | full                 | read                 | own                                                            | own                                         |
+| Property, Unit     | full                 | full                 | read, where they hold a lease                                  | read, where assigned a job                  |
+| Lease              | full                 | full                 | read own                                                       | none                                        |
+| MaintenanceRequest | read, create, update | read, create, update | read own, create for a currently leased unit, cancel while new | read assigned, move its status              |
+| RequestEvent       | read, add            | read, add            | on own requests: read, comment, attach                         | on assigned requests: read, comment, attach |
 
 No role can delete a request, or edit or delete history. `src/lib/access-matrix.int.test.ts` checks
 this table against the database.
@@ -45,12 +45,13 @@ this table against the database.
   them before there is a user. Do not put organization data in them.
 - The policies trust the ids the application sets. They protect against a missing filter or check,
   not against someone who can run arbitrary SQL through the app.
-- They restrict rows, not columns. Which fields and status changes a role may make is the
+- Policies restrict rows, not columns. Which fields and status changes staff may make is the
   application's job.
 - Foreign key checks and cascades ignore policies. Composite foreign keys keep children inside their
   organization, and deleting a property removes its units, requests and history.
-- Tenants and partners cannot update requests yet. A feature that needs it must add a policy and a
-  matrix case.
+- Column limits exist only for tenants and partners, through the `app_guard_request_update`
+  trigger: they can change a request's status, along the edges in `src/lib/request-status.ts`, and
+  nothing else.
 
 ## Adding a table safely
 

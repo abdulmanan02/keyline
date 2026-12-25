@@ -1,10 +1,11 @@
+import type { RequestStatus } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { addComment, createRequest } from "./requests";
+import { addComment, assignPartner, createRequest, transitionRequest } from "./requests";
 import { asActor, disconnect, fixtureActors, owner } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
 
-const { tenant, partner } = fixtureActors;
+const { manager, tenant, partner } = fixtureActors;
 const input = {
   unitId: "unit_1",
   title: "No hot water",
@@ -54,5 +55,67 @@ describe("addComment", () => {
       asActor(tenant, (tx) => addComment(tx, tenant, { requestId, body: "Any news?" }));
     await expect(comment("request_1")).resolves.toBeUndefined();
     await expect(comment("request_2")).rejects.toThrow("Request not found");
+  });
+});
+
+describe("transitionRequest", () => {
+  const statusOf = async (id: string) =>
+    (await owner.maintenanceRequest.findUniqueOrThrow({ where: { id } })).status;
+
+  it("walks a request from new to done across the roles", async () => {
+    const { id } = await asActor(tenant, (tx) => createRequest(tx, tenant, input, []));
+    const move = (actor: typeof manager | typeof partner, to: RequestStatus, via?: "quote") =>
+      asActor(actor, (tx) => transitionRequest(tx, actor, id, to, via));
+
+    await asActor(manager, (tx) =>
+      assignPartner(tx, manager, { requestId: id, partnerId: "partner_1" }),
+    );
+    await move(manager, "TRIAGED");
+    await move(partner, "QUOTED", "quote");
+    await move(manager, "APPROVED", "quote");
+    await move(manager, "SCHEDULED");
+    await move(partner, "IN_PROGRESS");
+    await move(partner, "DONE");
+
+    expect(await statusOf(id)).toBe("DONE");
+    const changes = await owner.requestEvent.count({
+      where: { requestId: id, type: "STATUS_CHANGE" },
+    });
+    expect(changes).toBe(7);
+  });
+
+  it("lets a tenant cancel only while the request is new", async () => {
+    const { id } = await asActor(tenant, (tx) => createRequest(tx, tenant, input, []));
+    await asActor(tenant, (tx) => transitionRequest(tx, tenant, id, "CANCELLED"));
+    expect(await statusOf(id)).toBe("CANCELLED");
+
+    const again = asActor(tenant, (tx) => transitionRequest(tx, tenant, id, "CANCELLED"));
+    await expect(again).rejects.toThrow("not allowed");
+  });
+
+  it("is backed by the database when the application check is skipped", async () => {
+    // request_1 belongs to tenant_1 and is assigned to partner_1; it is still NEW.
+    const skip = asActor(tenant, (tx) =>
+      tx.maintenanceRequest.update({ where: { id: "request_1" }, data: { status: "DONE" } }),
+    );
+    await expect(skip).rejects.toThrow(/permission denied|row-level security/);
+
+    await owner.maintenanceRequest.update({
+      where: { id: "request_1" },
+      data: { status: "SCHEDULED" },
+    });
+    for (const data of [{ status: "DONE" as const }, { title: "Changed" }]) {
+      const update = asActor(partner, (tx) =>
+        tx.maintenanceRequest.update({ where: { id: "request_1" }, data }),
+      );
+      await expect(update).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it("only assigns partners, and only by staff", async () => {
+    const assign = (actor: typeof manager | typeof tenant, partnerId: string) =>
+      asActor(actor, (tx) => assignPartner(tx, actor, { requestId: "request_2", partnerId }));
+    await expect(assign(manager, "tenant_1")).rejects.toThrow("not a partner");
+    await expect(assign(tenant, "partner_1")).rejects.toThrow("Only managers");
   });
 });

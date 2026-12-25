@@ -1,14 +1,25 @@
+import type { RequestStatus } from "@prisma/client";
 import { notFound } from "next/navigation";
 
-import { addCommentAction } from "@/app/actions/requests";
+import { addCommentAction, assignPartnerAction, transitionAction } from "@/app/actions/requests";
 import { ActionForm } from "@/components/action-form";
 import { styles } from "@/components/styles";
 import { getPageContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { formatDateTime, label } from "@/lib/labels";
-import { ALL_ROLES } from "@/lib/roles";
+import { nextStatuses } from "@/lib/request-status";
+import { ALL_ROLES, isStaff } from "@/lib/roles";
+import { listPartners } from "@/server/requests";
 
 import { Timeline } from "./timeline";
+
+const moveLabels: Partial<Record<RequestStatus, string>> = {
+  TRIAGED: "Mark as triaged",
+  SCHEDULED: "Mark as scheduled",
+  IN_PROGRESS: "Start work",
+  DONE: "Mark as done",
+  CANCELLED: "Cancel request",
+};
 
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await getPageContext(ALL_ROLES);
@@ -27,6 +38,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   );
   if (!request) notFound();
   const { unit } = request;
+  const canAssign =
+    isStaff(actor.role) && (request.status === "NEW" || request.status === "TRIAGED");
+  const partners = canAssign ? await db.$withRls(actor, (tx) => listPartners(tx, actor)) : [];
+  const moves = nextStatuses(actor.role, request.status);
 
   return (
     <>
@@ -41,6 +56,52 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         <p className={styles.muted}>Due by {formatDateTime(request.slaDueAt)}</p>
       )}
       <p className="mt-4 whitespace-pre-wrap">{request.description}</p>
+
+      {moves.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-start gap-2">
+          {moves.map((to) => (
+            <ActionForm
+              key={to}
+              action={transitionAction}
+              submitLabel={moveLabels[to] ?? label(to)}
+              secondary={to === "CANCELLED"}
+            >
+              <input type="hidden" name="requestId" value={request.id} />
+              <input type="hidden" name="to" value={to} />
+            </ActionForm>
+          ))}
+        </div>
+      )}
+
+      {canAssign && (
+        <ActionForm
+          action={assignPartnerAction}
+          submitLabel="Assign"
+          secondary
+          className="mt-4 flex flex-col gap-3"
+        >
+          <input type="hidden" name="requestId" value={request.id} />
+          <label className={styles.label}>
+            Service partner
+            <select
+              key={request.partnerId}
+              name="partnerId"
+              defaultValue={request.partnerId ?? ""}
+              required
+              className={styles.input}
+            >
+              <option value="" disabled>
+                Choose a partner
+              </option>
+              {partners.map(({ user }) => (
+                <option key={user.id} value={user.id}>
+                  {user.name ?? user.email}
+                </option>
+              ))}
+            </select>
+          </label>
+        </ActionForm>
+      )}
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">History</h2>
       <Timeline events={request.events} />

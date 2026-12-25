@@ -9,10 +9,19 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
-import { ALL_ROLES } from "@/lib/roles";
+import { ALL_ROLES, STAFF_ROLES } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { isOwnUploadKey, MAX_PHOTOS, newUploadKey, uploadRequest } from "@/lib/uploads";
-import { addComment, commentInput, createRequest, newRequestInput } from "@/server/requests";
+import {
+  addComment,
+  assignInput,
+  assignPartner,
+  commentInput,
+  createRequest,
+  newRequestInput,
+  transitionInput,
+  transitionRequest,
+} from "@/server/requests";
 
 const CAN_RAISE: readonly Role[] = ["OWNER", "MANAGER", "TENANT"];
 
@@ -52,6 +61,24 @@ export async function addCommentAction(_: ActionState, formData: FormData) {
     const actor = await getActionContext(ALL_ROLES);
     const input = commentInput.parse(Object.fromEntries(formData));
     await db.$withRls(actor, (tx) => addComment(tx, actor, input));
+    revalidatePath(`/requests/${input.requestId}`);
+  });
+}
+
+export async function transitionAction(_: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const actor = await getActionContext(ALL_ROLES);
+    const { requestId, to } = transitionInput.parse(Object.fromEntries(formData));
+    await db.$withRls(actor, (tx) => transitionRequest(tx, actor, requestId, to));
+    revalidatePath(`/requests/${requestId}`);
+  });
+}
+
+export async function assignPartnerAction(_: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const actor = await getActionContext(STAFF_ROLES);
+    const input = assignInput.parse(Object.fromEntries(formData));
+    await db.$withRls(actor, (tx) => assignPartner(tx, actor, input));
     revalidatePath(`/requests/${input.requestId}`);
   });
 }
