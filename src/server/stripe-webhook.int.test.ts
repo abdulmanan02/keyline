@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { createJobHandlers } from "./jobs/handlers";
+import { runDueJobs } from "./jobs/queue";
 import { handleStripeWebhook } from "./stripe-webhook";
 import { disconnect, owner, worker } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
@@ -12,6 +14,7 @@ const event = (outcome: SimulatedOutcome, amount = 10_000) =>
   buildSimulatedEvent(INTENT, amount, outcome, secret);
 const deliver = ({ payload, signature }: ReturnType<typeof event>) =>
   handleStripeWebhook(payload, signature, { db: worker, secret });
+const work = (now = new Date()) => runDueJobs(worker, createJobHandlers(worker), { now });
 
 const state = async () => {
   const payment = await owner.payment.findUniqueOrThrow({
@@ -36,18 +39,28 @@ describe("stripe webhook", () => {
     expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });
   });
 
-  it("marks the invoice paid", async () => {
+  it("only records and queues while handling the request", async () => {
     await expect(deliver(event("succeeded"))).resolves.toMatchObject({ status: 200 });
+    expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });
+    expect(await owner.job.count({ where: { status: "PENDING" } })).toBe(1);
+  });
+
+  it("marks the invoice paid once the job runs", async () => {
+    await deliver(event("succeeded"));
+    await work();
     expect(await state()).toMatchObject({ payment: "SUCCEEDED", invoice: "PAID" });
   });
 
   it("treats a second delivery of the same event as a no-op", async () => {
     const same = event("succeeded");
     await expect(deliver(same)).resolves.toMatchObject({ body: { duplicate: false } });
+    await work();
     const paidAt = (await owner.invoice.findUniqueOrThrow({ where: { id: "invoice_1" } })).paidAt;
 
     await expect(deliver(same)).resolves.toMatchObject({ body: { duplicate: true } });
+    await work();
     expect(await owner.webhookEvent.count()).toBe(1);
+    expect(await owner.job.count()).toBe(1);
     expect(await owner.auditLog.count({ where: { action: "payment.succeeded" } })).toBe(1);
     const invoice = await owner.invoice.findUniqueOrThrow({ where: { id: "invoice_1" } });
     expect(invoice.paidAt).toEqual(paidAt);
@@ -57,12 +70,16 @@ describe("stripe webhook", () => {
     const same = event("succeeded");
     const results = await Promise.all([deliver(same), deliver(same)]);
 
+    await work();
     expect(results.map((r) => r.body.duplicate).sort()).toEqual([false, true]);
     expect(await owner.auditLog.count({ where: { action: "payment.succeeded" } })).toBe(1);
   });
 
   it("refuses a success for the wrong amount", async () => {
-    await expect(deliver(event("succeeded", 1))).rejects.toThrow("does not match");
+    await deliver(event("succeeded", 1));
+    await expect(work()).resolves.toMatchObject({ retried: 1 });
+    const job = await owner.job.findFirstOrThrow();
+    expect(job.lastError).toContain("does not match");
     expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });
   });
 });

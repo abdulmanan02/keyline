@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 
 import { audit } from "@/server/audit";
@@ -63,5 +63,18 @@ export async function applyPaymentEvent(tx: Prisma.TransactionClient, event: Pay
     entityId: payment.id,
     before: { status: payment.status },
     after: { status: succeeded ? "SUCCEEDED" : "FAILED" },
+  });
+}
+
+/** The queued half of the webhook: apply a recorded event and mark it processed, atomically. */
+export async function processStripeEvent(db: PrismaClient, payload: unknown) {
+  const { externalId } = z.object({ externalId: z.string() }).parse(payload);
+  const key = { provider_externalId: { provider: "stripe", externalId } };
+
+  await db.$transaction(async (tx) => {
+    const stored = await tx.webhookEvent.findUniqueOrThrow({ where: key });
+    if (stored.processedAt) return;
+    await applyPaymentEvent(tx, paymentEventSchema.parse(stored.payload));
+    await tx.webhookEvent.update({ where: key, data: { processedAt: new Date() } });
   });
 }

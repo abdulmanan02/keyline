@@ -1,13 +1,17 @@
 import type { PrismaClient } from "@prisma/client";
 import Stripe from "stripe";
 
-import { applyPaymentEvent, HANDLED_EVENTS, paymentEventSchema } from "@/server/payment-events";
+import { enqueue } from "@/server/jobs/queue";
+import { HANDLED_EVENTS, paymentEventSchema } from "@/server/payment-events";
 
 type Result = { status: number; body: Record<string, unknown> };
 
 type Options = { db: PrismaClient; secret: string };
 
-/** Verify the signature over the exact bytes received, then act on the event. */
+/**
+ * Verify the signature over the exact bytes received, record the event and queue the work. Nothing
+ * slow happens here, so the provider gets its answer quickly.
+ */
 export async function handleStripeWebhook(
   body: string,
   signature: string | null,
@@ -29,19 +33,15 @@ export async function handleStripeWebhook(
 
   const duplicate = await db.$transaction(async (tx) => {
     // ON CONFLICT DO NOTHING: of two simultaneous deliveries, one inserts and the other waits for
-    // it to commit and then inserts nothing. If processing fails, the row is rolled back too, so
-    // the provider's retry is treated as new.
+    // it to commit and then inserts nothing.
     const { count } = await tx.webhookEvent.createMany({
       data: [{ provider: "stripe", externalId: event.data.id, payload: event.data }],
       skipDuplicates: true,
     });
     if (count === 0) return true;
 
-    await applyPaymentEvent(tx, event.data);
-    await tx.webhookEvent.update({
-      where: { provider_externalId: { provider: "stripe", externalId: event.data.id } },
-      data: { processedAt: new Date() },
-    });
+    // In the same transaction: an event is never recorded without its job.
+    await enqueue(tx, "stripe.payment_event", { externalId: event.data.id });
     return false;
   });
   return { status: 200, body: { received: true, duplicate } };

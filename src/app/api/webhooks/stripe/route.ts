@@ -1,5 +1,6 @@
 import { parseEnv } from "@/env";
 import { getWorkerDb } from "@/lib/db-worker";
+import { runJobsSoon } from "@/server/jobs/run";
 import { handleStripeWebhook } from "@/server/stripe-webhook";
 
 export async function POST(request: Request) {
@@ -8,5 +9,6 @@ export async function POST(request: Request) {
     request.headers.get("stripe-signature"),
     { db: getWorkerDb(), secret: parseEnv(process.env).STRIPE_WEBHOOK_SECRET },
   );
+  if (status === 200) runJobsSoon();
   return Response.json(body, { status });
 }

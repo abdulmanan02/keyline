@@ -12,6 +12,7 @@ import { DomainError } from "@/lib/errors";
 import { createPaymentGateway } from "@/lib/payments/gateway";
 import { buildSimulatedEvent } from "@/lib/payments/simulate";
 import { STAFF_ROLES } from "@/lib/roles";
+import { runJobs } from "@/server/jobs/run";
 import { ensurePaymentIntent } from "@/server/payments";
 import { handleStripeWebhook } from "@/server/stripe-webhook";
 
@@ -56,6 +57,8 @@ export async function simulatePaymentAction(_: ActionState, formData: FormData) 
       secret,
     );
     await handleStripeWebhook(payload, signature, { db: getWorkerDb(), secret });
+    // Wait for it here so the page shows the result.
+    await runJobs();
     revalidatePath(`/requests/${requestId}`);
   });
 }
