@@ -8,6 +8,7 @@ import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { createPaymentGateway } from "@/lib/payments/gateway";
 import { STAFF_ROLES, type Actor } from "@/lib/roles";
+import { runJobsSoon } from "@/server/jobs/run";
 import { ensurePaymentIntent } from "@/server/payments";
 import { decideQuote, decisionInput, quoteInput, submitQuote } from "@/server/quotes";
 
@@ -26,6 +27,7 @@ export async function decideQuoteAction(_: ActionState, formData: FormData) {
     const input = decisionInput.parse(Object.fromEntries(formData));
     const quote = await db.$withRls(actor, (tx) => decideQuote(tx, actor, input));
     if (input.decision === "approve") await startPayment(actor, quote.id);
+    runJobsSoon();
     revalidatePath(`/requests/${quote.requestId}`);
   });
 }

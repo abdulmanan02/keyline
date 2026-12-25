@@ -14,7 +14,12 @@ const event = (outcome: SimulatedOutcome, amount = 10_000) =>
   buildSimulatedEvent(INTENT, amount, outcome, secret);
 const deliver = ({ payload, signature }: ReturnType<typeof event>) =>
   handleStripeWebhook(payload, signature, { db: worker, secret });
-const work = (now = new Date()) => runDueJobs(worker, createJobHandlers(worker), { now });
+const handlers = createJobHandlers({
+  db: worker,
+  mailer: { send: async () => {} },
+  appUrl: "http://localhost:3000",
+});
+const work = (now = new Date()) => runDueJobs(worker, handlers, { now });
 
 const state = async () => {
   const payment = await owner.payment.findUniqueOrThrow({

@@ -7,6 +7,7 @@ import { canTransition, type Via } from "@/lib/request-status";
 import { isStaff, type Actor } from "@/lib/roles";
 import { slaDueDate } from "@/lib/sla";
 import { audit } from "@/server/audit";
+import { notify } from "@/server/notifications/enqueue";
 
 type Tx = Prisma.TransactionClient;
 
@@ -93,6 +94,7 @@ export async function createRequest(
       },
     });
   }
+  await notify(tx, "request_created", request.id);
   return request;
 }
 

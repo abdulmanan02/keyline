@@ -6,6 +6,7 @@ import { canTransition } from "@/lib/request-status";
 import type { Actor } from "@/lib/roles";
 import { zonedToUtc } from "@/lib/time";
 import { audit } from "@/server/audit";
+import { notify } from "@/server/notifications/enqueue";
 import { findRequest, transitionRequest } from "@/server/requests";
 
 type Tx = Prisma.TransactionClient;
@@ -114,5 +115,6 @@ export async function bookVisit(
     entityId: slotId,
     after: { requestId, startsAt: slot.startsAt.toISOString() },
   });
+  await notify(tx, "visit_booked", requestId);
   return slot;
 }

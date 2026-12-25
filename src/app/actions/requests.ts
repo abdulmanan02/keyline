@@ -12,6 +12,7 @@ import { DomainError } from "@/lib/errors";
 import { ALL_ROLES, STAFF_ROLES } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { isOwnUploadKey, MAX_PHOTOS, newUploadKey, uploadRequest } from "@/lib/uploads";
+import { runJobsSoon } from "@/server/jobs/run";
 import {
   addComment,
   assignInput,
@@ -52,6 +53,7 @@ export async function createRequestAction(_: ActionState, formData: FormData) {
     const attachments = await Promise.all(keys.map((key) => getStorage().verifyPhoto(key)));
 
     const request = await db.$withRls(actor, (tx) => createRequest(tx, actor, input, attachments));
+    runJobsSoon();
     redirect(`/requests/${request.id}`);
   });
 }

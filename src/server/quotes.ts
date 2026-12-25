@@ -5,6 +5,7 @@ import { DomainError } from "@/lib/errors";
 import { parseAmount } from "@/lib/money";
 import type { Actor } from "@/lib/roles";
 import { audit } from "@/server/audit";
+import { notify } from "@/server/notifications/enqueue";
 import { createInvoice } from "@/server/payments";
 import { findRequest, transitionRequest } from "@/server/requests";
 
@@ -92,6 +93,9 @@ export async function decideQuote(
   // Fails, and rolls the decision back, if the request has since been cancelled.
   const to = approved ? "APPROVED" : "TRIAGED";
   await transitionRequest(tx, actor, quote.requestId, to, "quote");
-  if (approved) await createInvoice(tx, actor, quote);
+  if (approved) {
+    await createInvoice(tx, actor, quote);
+    await notify(tx, "quote_approved", quote.id);
+  }
   return quote;
 }

@@ -26,6 +26,8 @@ const envSchema = z
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
+    // Optional: without it, email goes to EMAIL_SERVER_HOST over SMTP.
+    RESEND_API_KEY: optionalString,
     // Test mode only: live keys are rejected on purpose. Leave empty to simulate payments locally.
     STRIPE_SECRET_KEY: optionalString.refine(
       (key) => !key || key.startsWith("sk_test_"),

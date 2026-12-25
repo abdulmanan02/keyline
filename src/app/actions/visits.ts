@@ -7,6 +7,7 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import type { Actor } from "@/lib/roles";
+import { runJobsSoon } from "@/server/jobs/run";
 import { addSlot, bookingInput, bookVisit, removeSlot, slotInput } from "@/server/visits";
 
 export async function addSlotAction(_: ActionState, formData: FormData) {
@@ -34,6 +35,7 @@ export async function bookVisitAction(_: ActionState, formData: FormData) {
     const actor = await getActionContext(CAN_BOOK);
     const input = bookingInput.parse(Object.fromEntries(formData));
     await db.$withRls(actor, (tx) => bookVisit(tx, actor, input));
+    runJobsSoon();
     revalidatePath(`/requests/${input.requestId}`);
   });
 }

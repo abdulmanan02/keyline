@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // Email templates are .tsx; compile them the way Next does, without importing React.
+  esbuild: { jsx: "automatic" },
   test: {
     projects: [
       {
