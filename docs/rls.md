@@ -86,3 +86,24 @@ security. Two things to watch:
   each other, PostgreSQL reports infinite recursion; use a `SECURITY DEFINER` function such as
   `app_visible_unit_ids()`.
 - Do not use `FORCE ROW LEVEL SECURITY`. The helper functions rely on the owner being exempt.
+
+## Work with no signed-in user
+
+Webhooks and background jobs have nobody to act as, so every policy above shows them nothing. They do
+not switch row level security off. They connect as a second role, `keyline_worker`
+(`WORKER_DATABASE_URL`), which has its own policies and only these grants:
+
+| Tables                                                     | `keyline_worker` may                |
+| ---------------------------------------------------------- | ----------------------------------- |
+| Job, WebhookEvent                                          | read, add, update                   |
+| Organization, Membership, Property, Unit, Quote, VisitSlot | read                                |
+| User                                                       | read `id`, `name`, `email`, `phone` |
+| MaintenanceRequest                                         | read; update `slaBreachedAt`        |
+| Invoice, Payment                                           | read; update status and dates       |
+| AuditLog                                                   | add entries with no actor           |
+
+It can reach every organization's rows in those tables, so `src/lib/db-worker.ts` is for system work
+only. An inbound message finds its sender with this role, then raises the request as that tenant,
+under the tenant's own policies.
+
+The application role can only add to the job queue; it cannot read or change it.
