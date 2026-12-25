@@ -1,8 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, ToolOutcome } from "@prisma/client";
 
 import { DomainError } from "@/lib/errors";
 import { formatDateTime } from "@/lib/labels";
-import type { ChatResult, Message } from "@/lib/llm/types";
+import type { ChatResult, Message, ToolCall } from "@/lib/llm/types";
 import type { Actor } from "@/lib/roles";
 
 type Tx = Prisma.TransactionClient;
@@ -82,4 +82,29 @@ export async function claimPending(tx: Tx, actor: Actor, conversationId: string,
     data: { pendingSeq: null },
   });
   return count === 1;
+}
+
+export async function logToolCall(
+  tx: Tx,
+  actor: Actor,
+  conversationId: string,
+  call: ToolCall,
+  { outcome, error, durationMs }: { outcome: ToolOutcome; error?: string; durationMs: number },
+) {
+  // createMany: staff may read this table, so do not rely on the right to read the new row back.
+  await tx.assistantToolCall.createMany({
+    data: [
+      {
+        organizationId: actor.organizationId,
+        userId: actor.userId,
+        conversationId,
+        callId: call.id,
+        name: call.name,
+        input: (call.input ?? {}) as Prisma.InputJsonValue,
+        outcome,
+        error: error?.slice(0, 500),
+        durationMs,
+      },
+    ],
+  });
 }

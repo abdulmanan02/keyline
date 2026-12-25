@@ -5,6 +5,7 @@ import {
   append,
   claimPending,
   loadHistory,
+  logToolCall,
   setPending,
   startConversation,
   toModelMessages,
@@ -62,15 +63,33 @@ function unanswered(history: StoredMessage[]): ToolResult[] {
 
 export const DECLINED = "The user declined this. Do not try it again unless they ask.";
 
-async function runTools(session: Session, calls: ToolCall[], approved: boolean) {
+async function runTools(
+  session: Session,
+  conversationId: string,
+  calls: ToolCall[],
+  approved: boolean,
+) {
+  const { actor, asUser, emit } = session;
   const results: ToolResult[] = [];
   for (const call of calls) {
-    if (changesData(call.name) && !approved) {
-      results.push({ toolCallId: call.id, content: DECLINED, isError: true });
-      continue;
+    const declined = changesData(call.name) && !approved;
+    const started = performance.now();
+    let result: ToolResult;
+    if (declined) {
+      result = { toolCallId: call.id, content: DECLINED, isError: true };
+    } else {
+      emit({ type: "tool", name: call.name });
+      result = await runTool(call, actor, asUser);
     }
-    session.emit({ type: "tool", name: call.name });
-    results.push(await runTool(call, session.actor, session.asUser));
+    const outcome = declined ? "DECLINED" : result.isError ? "FAILED" : "SUCCEEDED";
+    await asUser(actor, (tx) =>
+      logToolCall(tx, actor, conversationId, call, {
+        outcome,
+        error: outcome === "FAILED" ? result.content : undefined,
+        durationMs: Math.round(performance.now() - started),
+      }),
+    );
+    results.push(result);
   }
   return results;
 }
@@ -122,7 +141,7 @@ async function runTurn(session: Session, conversationId: string, history: Stored
       await asUser(actor, (tx) => setPending(tx, conversationId, seq));
       return emit({ type: "confirm", seq, actions });
     }
-    const results = await runTools(session, toolCalls, true);
+    const results = await runTools(session, conversationId, toolCalls, true);
     await add({ role: "tool", results });
   }
   emit({ type: "error", message: "That took too many steps. Try asking more simply." });
@@ -165,7 +184,7 @@ export async function decide(
   if (message?.role !== "assistant") throw new DomainError("Nothing is waiting for an answer");
 
   emit({ type: "conversation", id: conversationId });
-  const results = await runTools(session, message.toolCalls, approve);
+  const results = await runTools(session, conversationId, message.toolCalls, approve);
   await asUser(actor, (tx) =>
     append(tx, actor, conversationId, history.length, { role: "tool", results }),
   );

@@ -414,8 +414,9 @@ model AssistantConversation {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   messages     AssistantMessage[]
+  toolCalls    AssistantToolCall[]
 
   @@unique([id, organizationId, userId])
   @@index([organizationId, userId, updatedAt])
@@ -437,4 +438,30 @@ model AssistantMessage {
   conversation AssistantConversation @relation(fields: [conversationId, organizationId, userId], references: [id, organizationId, userId], onDelete: Cascade)
 
   @@unique([conversationId, seq])
+}
+
+enum ToolOutcome {
+  SUCCEEDED
+  FAILED
+  DECLINED
+}
+
+// One row per tool the assistant asked for, whether or not it ran.
+model AssistantToolCall {
+  id             String      @id @default(cuid())
+  organizationId String
+  userId         String
+  conversationId String
+  callId         String
+  name           String
+  input          Json
+  outcome        ToolOutcome
+  error          String?
+  durationMs     Int
+  createdAt      DateTime    @default(now())
+
+  conversation AssistantConversation @relation(fields: [conversationId, organizationId, userId], references: [id, organizationId, userId], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId])
 }

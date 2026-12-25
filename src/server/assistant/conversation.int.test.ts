@@ -168,3 +168,39 @@ describe("changes need a yes", () => {
     expect(events.some((e) => e.type === "confirm")).toBe(false);
   });
 });
+
+describe("tool call log", () => {
+  const log = () =>
+    owner.assistantToolCall.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { name: true, outcome: true, error: true },
+    });
+
+  it("records what ran, what failed and what was declined", async () => {
+    await send(
+      scripted(
+        reply.tool("getMyRequests"),
+        reply.tool("getRequestStatus", { requestId: "request_2" }),
+        reply.text("Done."),
+      ),
+      "Look",
+    );
+    expect(await log()).toEqual([
+      { name: "getMyRequests", outcome: "SUCCEEDED", error: null },
+      { name: "getRequestStatus", outcome: "FAILED", error: "Request not found" },
+    ]);
+  });
+
+  it("lets staff read the log but not the conversation, and nobody change it", async () => {
+    await send(scripted(reply.tool("getMyRequests"), reply.text("Done.")), "Look");
+
+    await expect(db.$withRls(manager, (tx) => tx.assistantToolCall.count())).resolves.toBe(1);
+    await expect(db.$withRls(manager, (tx) => tx.assistantMessage.count())).resolves.toBe(0);
+    await expect(
+      db.$withRls(fixtureActors.partner, (tx) => tx.assistantToolCall.count()),
+    ).resolves.toBe(0);
+    await expect(db.$withRls(tenant, (tx) => tx.assistantToolCall.deleteMany())).rejects.toThrow(
+      "permission denied",
+    );
+  });
+});
