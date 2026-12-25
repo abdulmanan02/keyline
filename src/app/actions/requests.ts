@@ -1,6 +1,7 @@
 "use server";
 
 import type { Role } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -8,9 +9,10 @@ import { runAction, type ActionState } from "@/lib/action";
 import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
+import { ALL_ROLES } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { isOwnUploadKey, MAX_PHOTOS, newUploadKey, uploadRequest } from "@/lib/uploads";
-import { createRequest, newRequestInput } from "@/server/requests";
+import { addComment, commentInput, createRequest, newRequestInput } from "@/server/requests";
 
 const CAN_RAISE: readonly Role[] = ["OWNER", "MANAGER", "TENANT"];
 
@@ -40,7 +42,16 @@ export async function createRequestAction(_: ActionState, formData: FormData) {
     }
     const attachments = await Promise.all(keys.map((key) => getStorage().verifyPhoto(key)));
 
-    await db.$withRls(actor, (tx) => createRequest(tx, actor, input, attachments));
-    redirect("/requests");
+    const request = await db.$withRls(actor, (tx) => createRequest(tx, actor, input, attachments));
+    redirect(`/requests/${request.id}`);
+  });
+}
+
+export async function addCommentAction(_: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const actor = await getActionContext(ALL_ROLES);
+    const input = commentInput.parse(Object.fromEntries(formData));
+    await db.$withRls(actor, (tx) => addComment(tx, actor, input));
+    revalidatePath(`/requests/${input.requestId}`);
   });
 }

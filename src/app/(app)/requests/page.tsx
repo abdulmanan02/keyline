@@ -34,7 +34,9 @@ export default async function RequestsPage() {
         <ul className="mt-4 flex flex-col gap-2">
           {requests.map((request) => (
             <li key={request.id} className={styles.card}>
-              <p className="font-medium">{request.title}</p>
+              <Link href={`/requests/${request.id}`} className={`font-medium ${styles.link}`}>
+                {request.title}
+              </Link>
               <p className={styles.muted}>
                 {label(request.status)} · {label(request.priority)} priority ·{" "}
                 {request.unit.property.name}, {request.unit.label} ·{" "}

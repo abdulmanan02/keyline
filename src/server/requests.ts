@@ -86,3 +86,33 @@ export async function createRequest(
   }
   return request;
 }
+
+export const commentInput = z.object({
+  requestId: z.string().min(1),
+  body: z.string().trim().min(1, "Write a comment first").max(2000, "Comment is too long"),
+});
+
+async function findRequest(tx: Tx, actor: Actor, requestId: string) {
+  const request = await tx.maintenanceRequest.findFirst({
+    where: { id: requestId, organizationId: actor.organizationId },
+  });
+  if (!request) throw new DomainError("Request not found");
+  return request;
+}
+
+export async function addComment(
+  tx: Tx,
+  actor: Actor,
+  { requestId, body }: z.infer<typeof commentInput>,
+) {
+  await findRequest(tx, actor, requestId);
+  await tx.requestEvent.create({
+    data: {
+      organizationId: actor.organizationId,
+      requestId,
+      actorId: actor.userId,
+      type: "COMMENT",
+      body,
+    },
+  });
+}

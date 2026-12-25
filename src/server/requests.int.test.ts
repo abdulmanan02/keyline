@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createRequest } from "./requests";
+import { addComment, createRequest } from "./requests";
 import { asActor, disconnect, fixtureActors, owner } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
 
@@ -45,5 +45,14 @@ describe("createRequest", () => {
     const foreign = { ...photo, key: "org_b/someone/00000000-0000-0000-0000-000000000002" };
     const create = asActor(tenant, (tx) => createRequest(tx, tenant, input, [foreign]));
     await expect(create).rejects.toThrow(/RequestEvent_attachment_check/);
+  });
+});
+
+describe("addComment", () => {
+  it("adds to a request the actor can see, and not to one they cannot", async () => {
+    const comment = (requestId: string) =>
+      asActor(tenant, (tx) => addComment(tx, tenant, { requestId, body: "Any news?" }));
+    await expect(comment("request_1")).resolves.toBeUndefined();
+    await expect(comment("request_2")).rejects.toThrow("Request not found");
   });
 });
