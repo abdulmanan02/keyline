@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { sendMessage, type AssistantEvent } from "./conversation";
+import { decide, sendMessage, type AssistantEvent, type Session } from "./conversation";
 import { demoLlm } from "./demo-llm";
 import { db, disconnect, fixtureActors, owner } from "../../../test/clients";
 import { loadFixtures } from "../../../test/fixtures";
@@ -51,7 +51,6 @@ describe("assistant conversation", () => {
     const results = llm.requests[1].messages.at(-1);
     expect(JSON.stringify(results)).toContain("request_1");
     expect(JSON.stringify(results)).not.toContain("request_2");
-    expect(llm.requests[0].tools.map((t) => t.name)).not.toContain("createRequest");
   });
 
   it("replays earlier turns unchanged", async () => {
@@ -99,5 +98,73 @@ describe("assistant conversation", () => {
   it("works with the demo responder", async () => {
     const { id } = await send(demoLlm, "my requests");
     expect((await stored(id)).at(-1)?.content).toContain("request_1");
+  });
+});
+
+describe("changes need a yes", () => {
+  const newRequest = { title: "Tap leaking", description: "Under the sink.", category: "PLUMBING" };
+  const count = () => owner.maintenanceRequest.count({ where: { title: "Tap leaking" } });
+
+  async function propose(...then: Parameters<typeof scripted>) {
+    const llm = scripted(reply.tool("createRequest", newRequest), ...then);
+    const { id, events } = await send(llm, "My tap is leaking");
+    const confirm = events.find((e) => e.type === "confirm")!;
+    const answer = async (approve: boolean, actor: Actor = tenant) => {
+      const session: Session = {
+        actor,
+        llm,
+        emit: () => {},
+        asUser: (context, run) => db.$withRls(context, run),
+      };
+      await decide(session, { conversationId: id, seq: confirm.seq, approve });
+    };
+    return { llm, id, confirm, answer };
+  }
+
+  it("proposes without doing", async () => {
+    const { confirm } = await propose();
+    expect(confirm.actions).toEqual(['Raise a medium priority request for One, 1: "Tap leaking"']);
+    expect(await count()).toBe(0);
+  });
+
+  it("makes the change once, however often it is confirmed", async () => {
+    const { answer, llm } = await propose(reply.text("Done."));
+    const results = await Promise.allSettled([answer(true), answer(true)]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await count()).toBe(1);
+    expect(JSON.stringify(llm.requests[1].messages.at(-1))).toContain("created");
+  });
+
+  it("tells the model when the user says no", async () => {
+    const { answer, llm } = await propose(reply.text("All right."));
+    await answer(false);
+
+    expect(await count()).toBe(0);
+    expect(JSON.stringify(llm.requests[1].messages.at(-1))).toContain("declined");
+    await expect(answer(true)).rejects.toThrow("already been answered");
+  });
+
+  it("drops the proposal if the user writes something else", async () => {
+    const { answer, llm, id } = await propose(reply.text("No problem."));
+    await send(llm, "Never mind", { conversationId: id });
+
+    await expect(answer(true)).rejects.toThrow("already been answered");
+    expect(await count()).toBe(0);
+  });
+
+  it("cannot be confirmed by someone else", async () => {
+    const { answer } = await propose();
+    await expect(answer(true, manager)).rejects.toThrow("Conversation not found");
+    expect(await count()).toBe(0);
+  });
+
+  it("skips the question when the change could not happen", async () => {
+    const llm = scripted(
+      reply.tool("bookVisit", { requestId: "request_1", slotId: "slot_free" }),
+      reply.text("That request is not ready for a visit."),
+    );
+    const { events } = await send(llm, "Book it");
+    expect(events.some((e) => e.type === "confirm")).toBe(false);
   });
 });

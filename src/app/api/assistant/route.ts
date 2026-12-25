@@ -7,15 +7,27 @@ import { DomainError } from "@/lib/errors";
 import { guardErrorResponse, requireRole } from "@/lib/guards";
 import { assistantMode, createAnthropic } from "@/lib/llm";
 import { ALL_ROLES, type Actor } from "@/lib/roles";
-import { sendMessage, type AssistantEvent } from "@/server/assistant/conversation";
+import {
+  decide,
+  sendMessage,
+  type AssistantEvent,
+  type Session,
+} from "@/server/assistant/conversation";
 import { demoLlm } from "@/server/assistant/demo-llm";
+import { runJobsSoon } from "@/server/jobs/run";
 
 export const maxDuration = 60;
 
-const body = z.object({
-  conversationId: z.string().min(1).optional(),
-  message: z.string().trim().min(1).max(2000),
-});
+const body = z.union([
+  z.object({
+    conversationId: z.string().min(1).optional(),
+    message: z.string().trim().min(1).max(2000),
+  }),
+  z.object({
+    conversationId: z.string().min(1),
+    decision: z.object({ seq: z.int().min(0), approve: z.boolean() }),
+  }),
+]);
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -41,6 +53,8 @@ export async function POST(request: Request) {
   if (mode === "off") return fail(503, "The assistant is not set up");
   const llm = mode === "demo" ? demoLlm : createAnthropic(env);
 
+  // Sends any email that a confirmed change queued, once the reply has finished.
+  runJobsSoon();
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -51,10 +65,21 @@ export async function POST(request: Request) {
         }
       };
       try {
-        await sendMessage(
-          { actor, llm, emit, asUser: (context, run) => db.$withRls(context, run) },
-          { conversationId: parsed.data.conversationId, text: parsed.data.message },
-        );
+        const session: Session = {
+          actor,
+          llm,
+          emit,
+          asUser: (context, run) => db.$withRls(context, run),
+        };
+        const { data } = parsed;
+        if ("decision" in data) {
+          await decide(session, { conversationId: data.conversationId, ...data.decision });
+        } else {
+          await sendMessage(session, {
+            conversationId: data.conversationId,
+            text: data.message,
+          });
+        }
       } catch (error) {
         if (!(error instanceof DomainError)) console.error("Assistant turn failed", error);
         const message =

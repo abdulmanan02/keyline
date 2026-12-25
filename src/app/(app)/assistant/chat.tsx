@@ -6,11 +6,14 @@ import { styles } from "@/components/styles";
 import type { AssistantEvent } from "@/server/assistant/conversation";
 
 export type Line = { from: "you" | "assistant" | "note"; text: string };
+export type Pending = { seq: number; actions: string[] };
 
 const WORKING: Record<string, string> = {
   getMyRequests: "Looking up your requests…",
   getRequestStatus: "Checking the request…",
   listAvailableSlots: "Checking visit times…",
+  bookVisit: "Booking the visit…",
+  createRequest: "Raising the request…",
 };
 
 /** Read a newline-delimited JSON body as it arrives. */
@@ -27,10 +30,13 @@ async function* readEvents(response: Response) {
   }
 }
 
-export function Chat(props: { conversationId?: string; initial: Line[] }) {
+type Props = { conversationId?: string; initial: Line[]; initialPending: Pending | null };
+
+export function Chat(props: Props) {
   const [conversationId, setConversationId] = useState(props.conversationId);
   const [lines, setLines] = useState(props.initial);
   const [status, setStatus] = useState<string | null>(null);
+  const [pending, setPending] = useState(props.initialPending);
   const busy = status !== null;
 
   /** Add text to the assistant line being written, starting one if needed. */
@@ -59,6 +65,7 @@ export function Chat(props: { conversationId?: string; initial: Line[] }) {
         if (event.type === "conversation") setConversationId(event.id);
         if (event.type === "text") write(event.delta);
         if (event.type === "tool") setStatus(WORKING[event.name] ?? "Working…");
+        if (event.type === "confirm") setPending({ seq: event.seq, actions: event.actions });
         if (event.type === "error") note(event.message);
       }
     } catch {
@@ -74,8 +81,17 @@ export function Chat(props: { conversationId?: string; initial: Line[] }) {
     const message = String(new FormData(form).get("message") ?? "").trim();
     if (!message || busy) return;
     form.reset();
+    setPending(null);
     setLines((current) => [...current, { from: "you", text: message }]);
     await post({ message });
+  }
+
+  async function answer(approve: boolean) {
+    if (!pending || busy) return;
+    const { seq } = pending;
+    setPending(null);
+    note(approve ? "You confirmed." : "You cancelled.");
+    await post({ decision: { seq, approve } });
   }
 
   return (
@@ -95,6 +111,24 @@ export function Chat(props: { conversationId?: string; initial: Line[] }) {
           </li>
         ))}
       </ul>
+      {pending && (
+        <section aria-label="Please confirm" className={`mt-4 ${styles.card}`}>
+          <h2 className="font-semibold">Please confirm</h2>
+          <ul className="my-2 list-disc pl-5">
+            {pending.actions.map((action) => (
+              <li key={action}>{action}</li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <button type="button" className={styles.button} onClick={() => answer(true)}>
+              Confirm
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={() => answer(false)}>
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
       {status && <p className={`mt-2 ${styles.muted}`}>{status}</p>}
       <form onSubmit={onSubmit} className="mt-4 flex items-end gap-2">
         <label className={`flex-1 ${styles.label}`}>

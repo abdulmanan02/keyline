@@ -67,3 +67,19 @@ export const toModelMessages = (history: StoredMessage[]): Message[] =>
         }
       : message,
   );
+
+export async function setPending(tx: Tx, conversationId: string, seq: number | null) {
+  await tx.assistantConversation.update({
+    where: { id: conversationId },
+    data: { pendingSeq: seq },
+  });
+}
+
+/** True for exactly one caller, so a change confirmed twice is made once. */
+export async function claimPending(tx: Tx, actor: Actor, conversationId: string, seq: number) {
+  const { count } = await tx.assistantConversation.updateMany({
+    where: { id: conversationId, userId: actor.userId, pendingSeq: seq },
+    data: { pendingSeq: null },
+  });
+  return count === 1;
+}
