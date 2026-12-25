@@ -98,6 +98,20 @@ export async function loadFixtures(owner: PrismaClient) {
       { id: "quote_b", organizationId: "org_b", requestId: "request_b", partnerId: "dual" },
     ].map((quote) => ({ ...quote, amount: 10_000 })),
   });
+  await owner.invoice.createMany({
+    data: [
+      { id: "invoice_1", organizationId: "org_a", requestId: "request_1", quoteId: "quote_1" },
+      { id: "invoice_2", organizationId: "org_a", requestId: "request_2", quoteId: "quote_2" },
+    ].map((invoice) => ({ ...invoice, amount: 10_000, currency: "GBP" })),
+  });
+  await owner.payment.create({
+    data: {
+      id: "payment_1",
+      organizationId: "org_a",
+      invoiceId: "invoice_1",
+      stripePaymentIntentId: "pi_fixture_1",
+    },
+  });
   await owner.auditLog.createMany({
     data: ["a", "b"].map((key) => ({
       id: `audit_${key}`,

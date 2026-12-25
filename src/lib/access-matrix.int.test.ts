@@ -41,6 +41,8 @@ const reads = {
   event: async (tx: Tx) => (await tx.requestEvent.findMany()).map((r) => r.id),
   quote: async (tx: Tx) => (await tx.quote.findMany()).map((r) => r.id),
   audit: async (tx: Tx) => (await tx.auditLog.findMany()).map((r) => r.id),
+  invoice: async (tx: Tx) => (await tx.invoice.findMany()).map((r) => r.id),
+  payment: async (tx: Tx) => (await tx.payment.findMany()).map((r) => r.id),
 };
 
 const everyMember = [
@@ -68,6 +70,8 @@ const readable: Record<keyof typeof reads, Record<ActorRole, string[]>> = {
   event: staffAndOthers(["event_1", "event_2"], ["event_1"], ["event_1"]),
   quote: staffAndOthers(["quote_1", "quote_2"], [], ["quote_1"]),
   audit: staffAndOthers(["audit_a"], [], []),
+  invoice: staffAndOthers(["invoice_1", "invoice_2"], [], ["invoice_1"]),
+  payment: staffAndOthers(["payment_1"], [], []),
 };
 
 describe("read matrix", () => {
@@ -244,6 +248,17 @@ const writes: [
     (tx) => many(tx.quote.updateMany({ where: { id: "quote_1" }, data: { amount: 1 } })),
   ],
   ["delete a quote", [], (tx) => many(tx.quote.deleteMany({ where: { id: "quote_1" } }))],
+  [
+    "mark an invoice paid",
+    [],
+    (tx) => many(tx.invoice.updateMany({ where: { id: "invoice_1" }, data: { status: "PAID" } })),
+  ],
+  [
+    "mark a payment succeeded",
+    [],
+    (tx) =>
+      many(tx.payment.updateMany({ where: { id: "payment_1" }, data: { status: "SUCCEEDED" } })),
+  ],
   [
     "add to the audit log",
     ["OWNER", "MANAGER", "TENANT", "PARTNER"],

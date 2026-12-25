@@ -18,7 +18,20 @@ const envSchema = z
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
+    // Test mode only: live keys are rejected on purpose. Leave empty to simulate payments locally.
+    STRIPE_SECRET_KEY: optionalString.refine(
+      (key) => !key || key.startsWith("sk_test_"),
+      "Only Stripe test keys (sk_test_) are allowed",
+    ),
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString.refine(
+      (key) => !key || key.startsWith("pk_test_"),
+      "Only Stripe test keys (pk_test_) are allowed",
+    ),
   })
+  .refine(
+    (env) => Boolean(env.STRIPE_SECRET_KEY) === Boolean(env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY),
+    { message: "Set both Stripe keys, or neither", path: ["NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"] },
+  )
   .refine((env) => Boolean(env.AUTH_GITHUB_ID) === Boolean(env.AUTH_GITHUB_SECRET), {
     message: "Set both AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or neither",
     path: ["AUTH_GITHUB_SECRET"],

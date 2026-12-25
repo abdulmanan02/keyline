@@ -166,6 +166,7 @@ model MaintenanceRequest {
   partner      User?          @relation("RequestPartner", fields: [partnerId], references: [id])
   events       RequestEvent[]
   quotes       Quote[]
+  invoices     Invoice[]
 
   @@unique([id, organizationId])
   // Matches the list queries: one organization, newest first.
@@ -263,6 +264,7 @@ model Quote {
 
   request MaintenanceRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
   partner User               @relation(fields: [partnerId], references: [id])
+  invoice Invoice?
 
   @@index([organizationId])
   @@index([requestId])
@@ -286,4 +288,53 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@index([entityType, entityId])
+}
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  organizationId String
+  requestId      String
+  quoteId        String        @unique
+  amount         Int
+  currency       String
+  status         InvoiceStatus @default(OPEN)
+  createdAt      DateTime      @default(now())
+  paidAt         DateTime?
+
+  request MaintenanceRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  quote   Quote              @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  payment Payment?
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([requestId])
+}
+
+// One PaymentIntent per invoice: a declined card is retried on the same intent.
+model Payment {
+  id                    String        @id @default(cuid())
+  organizationId        String
+  invoiceId             String        @unique
+  stripePaymentIntentId String        @unique
+  status                PaymentStatus @default(PENDING)
+  lastError             String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  invoice Invoice @relation(fields: [invoiceId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([invoiceId, organizationId])
+  @@index([organizationId])
 }

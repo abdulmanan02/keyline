@@ -31,6 +31,16 @@ describe("parseEnv", () => {
     });
   });
 
+  it("refuses live Stripe keys", () => {
+    expect(() =>
+      parseEnv({
+        ...valid,
+        STRIPE_SECRET_KEY: "sk_live_x",
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x",
+      }),
+    ).toThrow(/test keys/);
+  });
+
   it("rejects half-configured GitHub sign-in", () => {
     expect(() => parseEnv({ ...valid, AUTH_GITHUB_ID: "id" })).toThrow(/AUTH_GITHUB/);
   });

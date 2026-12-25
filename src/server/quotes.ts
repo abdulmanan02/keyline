@@ -5,6 +5,7 @@ import { DomainError } from "@/lib/errors";
 import { parseAmount } from "@/lib/money";
 import type { Actor } from "@/lib/roles";
 import { audit } from "@/server/audit";
+import { createInvoice } from "@/server/payments";
 import { findRequest, transitionRequest } from "@/server/requests";
 
 type Tx = Prisma.TransactionClient;
@@ -91,5 +92,6 @@ export async function decideQuote(
   // Fails, and rolls the decision back, if the request has since been cancelled.
   const to = approved ? "APPROVED" : "TRIAGED";
   await transitionRequest(tx, actor, quote.requestId, to, "quote");
+  if (approved) await createInvoice(tx, actor, quote);
   return quote;
 }

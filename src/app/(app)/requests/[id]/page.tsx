@@ -11,6 +11,7 @@ import { nextStatuses } from "@/lib/request-status";
 import { ALL_ROLES, isStaff } from "@/lib/roles";
 import { listPartners } from "@/server/requests";
 
+import { Invoice } from "./invoice";
 import { Quotes } from "./quotes";
 import { Timeline } from "./timeline";
 
@@ -35,6 +36,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           include: { partner: { select: { name: true, email: true } } },
           orderBy: { createdAt: "asc" },
         },
+        invoices: { include: { payment: true }, orderBy: { createdAt: "asc" } },
         events: {
           include: { actor: { select: { name: true, email: true } } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -119,6 +121,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         }
         canDecide={isStaff(actor.role) && request.status === "QUOTED"}
       />
+
+      {request.invoices.map((invoice) => (
+        <Invoice key={invoice.id} invoice={invoice} canPay={isStaff(actor.role)} />
+      ))}
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">History</h2>
       <Timeline events={request.events} />
