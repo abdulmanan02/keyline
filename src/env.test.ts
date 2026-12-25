@@ -9,6 +9,11 @@ const valid = {
   EMAIL_SERVER_HOST: "localhost",
   EMAIL_SERVER_PORT: "1025",
   EMAIL_FROM: "no-reply@keyline.test",
+  S3_ENDPOINT: "http://localhost:8333",
+  S3_REGION: "us-east-1",
+  S3_BUCKET: "keyline",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "secret",
 };
 
 describe("parseEnv", () => {

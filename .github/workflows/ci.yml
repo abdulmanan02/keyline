@@ -35,6 +35,11 @@ jobs:
       EMAIL_SERVER_HOST: localhost
       EMAIL_SERVER_PORT: "1025"
       EMAIL_FROM: no-reply@keyline.test
+      S3_ENDPOINT: http://localhost:8333
+      S3_REGION: us-east-1
+      S3_BUCKET: keyline
+      S3_ACCESS_KEY_ID: keyline
+      S3_SECRET_ACCESS_KEY: keyline-local-secret
 
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +50,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:deploy
+      - run: docker compose up -d --wait storage
+      - run: pnpm storage:setup
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm lint

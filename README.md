@@ -12,7 +12,7 @@ Needs Node 22+, pnpm 10 and Docker.
 ```sh
 cp .env.example .env
 docker compose up -d
-pnpm install && pnpm db:deploy && pnpm db:seed
+pnpm install && pnpm db:deploy && pnpm db:seed && pnpm storage:setup
 pnpm dev
 ```
 

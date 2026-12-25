@@ -181,6 +181,10 @@ model RequestEvent {
   fromStatus     RequestStatus?
   toStatus       RequestStatus?
   body           String?
+  // Set only on ATTACHMENT events: the object in storage and what was verified about it.
+  attachmentKey  String?          @unique
+  attachmentType String?
+  attachmentSize Int?
   createdAt      DateTime         @default(now())
 
   request MaintenanceRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)

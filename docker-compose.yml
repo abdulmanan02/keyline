@@ -21,5 +21,23 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  # S3-compatible object storage for photo uploads.
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data -admin.ui=false -webdav=false
+    environment:
+      AWS_ACCESS_KEY_ID: keyline
+      AWS_SECRET_ACCESS_KEY: keyline-local-secret
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   postgres-data:
+  storage-data:

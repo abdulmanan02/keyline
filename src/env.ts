@@ -13,6 +13,11 @@ const envSchema = z
     EMAIL_SERVER_HOST: z.string().min(1),
     EMAIL_SERVER_PORT: z.coerce.number().int().positive(),
     EMAIL_FROM: z.string().min(1),
+    S3_ENDPOINT: z.url(),
+    S3_REGION: z.string().min(1),
+    S3_BUCKET: z.string().min(3),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
   })
   .refine((env) => Boolean(env.AUTH_GITHUB_ID) === Boolean(env.AUTH_GITHUB_SECRET), {
     message: "Set both AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or neither",

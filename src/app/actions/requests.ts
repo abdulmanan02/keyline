@@ -1,0 +1,46 @@
+"use server";
+
+import type { Role } from "@prisma/client";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+
+import { runAction, type ActionState } from "@/lib/action";
+import { getActionContext } from "@/lib/context";
+import { db } from "@/lib/db";
+import { DomainError } from "@/lib/errors";
+import { getStorage } from "@/lib/storage";
+import { isOwnUploadKey, MAX_PHOTOS, newUploadKey, uploadRequest } from "@/lib/uploads";
+import { createRequest, newRequestInput } from "@/server/requests";
+
+const CAN_RAISE: readonly Role[] = ["OWNER", "MANAGER", "TENANT"];
+
+const attachmentKeys = z.array(z.string()).max(MAX_PHOTOS, `Attach up to ${MAX_PHOTOS} photos`);
+
+/** Step one of an upload: hand the browser a signed URL for one file. */
+export async function createUploadAction(file: { contentType: string; size: number }) {
+  let upload: { key: string; url: string } | undefined;
+  const state = await runAction(async () => {
+    const actor = await getActionContext(CAN_RAISE);
+    const { contentType, size } = uploadRequest.parse(file);
+    const key = newUploadKey(actor);
+    upload = { key, url: await getStorage().uploadUrl(key, contentType, size) };
+  });
+  return { ...state, upload };
+}
+
+export async function createRequestAction(_: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const actor = await getActionContext(CAN_RAISE);
+    const input = newRequestInput.parse(Object.fromEntries(formData));
+
+    // Check the files before opening a transaction, and trust only what storage reports.
+    const keys = attachmentKeys.parse(formData.getAll("attachmentKey"));
+    if (!keys.every((key) => isOwnUploadKey(actor, key))) {
+      throw new DomainError("Unknown attachment");
+    }
+    const attachments = await Promise.all(keys.map((key) => getStorage().verifyPhoto(key)));
+
+    await db.$withRls(actor, (tx) => createRequest(tx, actor, input, attachments));
+    redirect("/requests");
+  });
+}
