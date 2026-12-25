@@ -82,4 +82,56 @@ describe("stripe webhook", () => {
     expect(job.lastError).toContain("does not match");
     expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });
   });
+
+  it("records a declined card and keeps the invoice open", async () => {
+    await deliver(event("declined"));
+    await work();
+    expect(await state()).toEqual({
+      payment: "FAILED",
+      invoice: "OPEN",
+      error: "Your card was declined.",
+    });
+  });
+
+  it("accepts a successful retry after a decline, on the same intent", async () => {
+    await deliver(event("declined"));
+    await work();
+    await deliver(event("succeeded"));
+    await work();
+    expect(await state()).toEqual({ payment: "SUCCEEDED", invoice: "PAID", error: null });
+  });
+
+  it("ignores a failure notice that arrives after the success", async () => {
+    await deliver(event("succeeded"));
+    await work();
+    await deliver(event("declined"));
+    await work();
+    expect(await state()).toEqual({ payment: "SUCCEEDED", invoice: "PAID", error: null });
+    expect(await owner.auditLog.count({ where: { action: "payment.failed" } })).toBe(0);
+  });
+
+  it("retries an event that beats our own payment record", async () => {
+    const payment = await owner.payment.delete({ where: { stripePaymentIntentId: INTENT } });
+    await deliver(event("succeeded"));
+    const first = new Date();
+    await expect(work(first)).resolves.toMatchObject({ retried: 1 });
+
+    await owner.payment.create({ data: payment });
+    await expect(work(new Date(first.getTime() + 60_000))).resolves.toMatchObject({
+      succeeded: 1,
+    });
+    expect(await state()).toMatchObject({ payment: "SUCCEEDED", invoice: "PAID" });
+  });
+
+  it("parks an event that can never succeed, for someone to look at", async () => {
+    await deliver(event("succeeded", 1));
+    let now = Date.now();
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await work(new Date(now));
+      now += 2 * 60 * 60 * 1000;
+    }
+    const job = await owner.job.findFirstOrThrow();
+    expect(job).toMatchObject({ status: "DEAD", attempts: 8 });
+    expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });
+  });
 });
