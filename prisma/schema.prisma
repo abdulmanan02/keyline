@@ -168,7 +168,8 @@ model MaintenanceRequest {
   quotes       Quote[]
 
   @@unique([id, organizationId])
-  @@index([organizationId])
+  // Matches the list queries: one organization, newest first.
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([unitId])
   @@index([createdById])
   @@index([partnerId])
