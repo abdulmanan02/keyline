@@ -18,6 +18,7 @@
     "db:deploy": "prisma migrate deploy && pnpm db:role",
     "db:role": "node --env-file-if-exists=.env --import tsx scripts/setup-app-role.ts",
     "db:seed": "prisma db seed",
+    "eval": "vitest run --config vitest.eval.config.ts",
     "message": "node --env-file-if-exists=.env --import tsx scripts/send-message.ts",
     "db:reset": "prisma migrate reset --force",
     "test:unit": "vitest run --project unit"

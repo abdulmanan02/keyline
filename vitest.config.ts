@@ -17,7 +17,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "integration",
-          include: ["src/**/*.int.test.ts"],
+          include: ["src/**/*.int.test.ts", "evals/**/*.int.test.ts"],
           globalSetup: ["./test/global-setup.ts"],
           // The files share one database, so run them one after another.
           pool: "forks",
