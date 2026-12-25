@@ -158,6 +158,8 @@ model MaintenanceRequest {
   priority       Priority        @default(MEDIUM)
   status         RequestStatus   @default(NEW)
   slaDueAt       DateTime?
+  // Set once, by the cron job, when the due time passes with the work unfinished.
+  slaBreachedAt  DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 

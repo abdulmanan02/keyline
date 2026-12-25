@@ -82,9 +82,29 @@ export async function describeNotification(
   const staff = await db.membership.findMany({
     where: { organizationId: request.organizationId, role: { in: [...STAFF_ROLES] } },
   });
+  const recipientIds = staff.map((membership) => membership.userId);
+
+  if (kind === "sla_breached") {
+    return {
+      requestId: request.id,
+      recipientIds,
+      subject: `Overdue: ${request.title}`,
+      props: {
+        ...base,
+        heading: "A request has missed its due time",
+        lines: [
+          request.title,
+          where,
+          `${label(request.priority)} priority, ${label(request.status).toLowerCase()}`,
+          ...(request.slaDueAt ? [`Was due ${formatDateTime(request.slaDueAt)}`] : []),
+        ],
+      },
+    };
+  }
+
   return {
     requestId: request.id,
-    recipientIds: staff.map((membership) => membership.userId),
+    recipientIds,
     subject: `New request: ${request.title}`,
     props: {
       ...base,

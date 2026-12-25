@@ -7,6 +7,7 @@ import { createJobHandlers } from "../jobs/handlers";
 import { runDueJobs } from "../jobs/queue";
 import { decideQuote } from "../quotes";
 import { createRequest } from "../requests";
+import { flagSlaBreaches } from "../sla-breaches";
 import { bookVisit } from "../visits";
 
 const { manager, tenant } = fixtureActors;
@@ -97,6 +98,18 @@ describe("notification emails", () => {
       expect(email.attachments?.[0].filename).toBe("visit.ics");
       expect(email.attachments?.[0].content).toContain("DTSTART:20310101T090000Z");
     }
+  });
+
+  it("tells each manager when a request goes overdue", async () => {
+    await owner.maintenanceRequest.update({
+      where: { id: "request_1" },
+      data: { slaDueAt: new Date(Date.now() - 60_000) },
+    });
+    await flagSlaBreaches(worker);
+    await drain();
+
+    expect(await recipients()).toEqual(["manager_a", "owner_a"]);
+    expect(sent[0].subject).toContain("Overdue");
   });
 
   it("retries only the recipient whose email failed", async () => {

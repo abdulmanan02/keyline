@@ -69,7 +69,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         {unit.property.name}, {unit.label}, {unit.property.addressLine}, {unit.property.city}
       </p>
       {request.slaDueAt && (
-        <p className={styles.muted}>Due by {formatDateTime(request.slaDueAt)}</p>
+        <p className={styles.muted}>
+          Due by {formatDateTime(request.slaDueAt)}
+          {request.slaBreachedAt && <strong className="text-red-600"> · Missed</strong>}
+        </p>
       )}
       <p className="mt-4 whitespace-pre-wrap">{request.description}</p>
 

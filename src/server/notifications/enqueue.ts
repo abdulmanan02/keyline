@@ -2,7 +2,12 @@ import type { Prisma } from "@prisma/client";
 
 import { enqueue } from "@/server/jobs/queue";
 
-export const NOTIFICATION_KINDS = ["request_created", "quote_approved", "visit_booked"] as const;
+export const NOTIFICATION_KINDS = [
+  "request_created",
+  "quote_approved",
+  "visit_booked",
+  "sla_breached",
+] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
