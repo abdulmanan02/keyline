@@ -17,7 +17,9 @@ export async function enqueue(
   tx: Tx,
   type: string,
   payload: Prisma.InputJsonObject,
-  { runAt, dedupeKey }: EnqueueOptions = {},
+  // Always the application's clock, which is what claimJobs compares against. Left to the column
+  // default, a database running a second ahead would make new work look not yet due.
+  { runAt = new Date(), dedupeKey }: EnqueueOptions = {},
 ) {
   await tx.job.createMany({ data: [{ type, payload, runAt, dedupeKey }], skipDuplicates: true });
 }

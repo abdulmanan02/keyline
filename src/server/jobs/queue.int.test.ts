@@ -74,6 +74,17 @@ describe("job queue", () => {
     expect(await claimJobs(worker, later(STALE_AFTER_MS + 1), 1)).toHaveLength(1);
   });
 
+  it("dates new work by the application clock, not the database's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+    try {
+      await asActor(fixtureActors.tenant, (tx) => enqueue(tx, "ok", {}));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await owner.job.findFirstOrThrow()).runAt).toEqual(start);
+  });
+
   it("lets the app enqueue, once per dedupe key, but not read the queue", async () => {
     const { tenant } = fixtureActors;
     for (let i = 0; i < 2; i++) {
