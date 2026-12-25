@@ -43,6 +43,7 @@ const reads = {
   audit: async (tx: Tx) => (await tx.auditLog.findMany()).map((r) => r.id),
   invoice: async (tx: Tx) => (await tx.invoice.findMany()).map((r) => r.id),
   payment: async (tx: Tx) => (await tx.payment.findMany()).map((r) => r.id),
+  visit: async (tx: Tx) => (await tx.visitSlot.findMany()).map((r) => r.id),
 };
 
 const everyMember = [
@@ -72,6 +73,8 @@ const readable: Record<keyof typeof reads, Record<ActorRole, string[]>> = {
   audit: staffAndOthers(["audit_a"], [], []),
   invoice: staffAndOthers(["invoice_1", "invoice_2"], [], ["invoice_1"]),
   payment: staffAndOthers(["payment_1"], [], []),
+  // No request of tenant_1's is waiting for a visit yet, so no free times show.
+  visit: staffAndOthers(["slot_free", "slot_booked"], [], ["slot_free"]),
 };
 
 describe("read matrix", () => {
@@ -258,6 +261,32 @@ const writes: [
     [],
     (tx) =>
       many(tx.payment.updateMany({ where: { id: "payment_1" }, data: { status: "SUCCEEDED" } })),
+  ],
+  [
+    "offer a visit time",
+    ["PARTNER"],
+    (tx, me) =>
+      one(
+        tx.visitSlot.create({
+          data: {
+            ...org,
+            partnerId: me,
+            startsAt: new Date("2031-02-01T09:00:00Z"),
+            endsAt: new Date("2031-02-01T10:00:00Z"),
+          },
+        }),
+      ),
+  ],
+  [
+    "withdraw an unbooked time",
+    ["PARTNER"],
+    (tx) => many(tx.visitSlot.deleteMany({ where: { id: "slot_free" } })),
+  ],
+  [
+    "move a visit time",
+    [],
+    (tx) =>
+      many(tx.visitSlot.updateMany({ where: { id: "slot_free" }, data: { startsAt: new Date() } })),
   ],
   [
     "add to the audit log",

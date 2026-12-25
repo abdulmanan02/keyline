@@ -21,6 +21,9 @@ const ALLOWED = `
   manual QUOTED CANCELLED MANAGER
   manual APPROVED SCHEDULED OWNER
   manual APPROVED SCHEDULED MANAGER
+  booking APPROVED SCHEDULED OWNER
+  booking APPROVED SCHEDULED MANAGER
+  booking APPROVED SCHEDULED TENANT
   manual APPROVED CANCELLED OWNER
   manual APPROVED CANCELLED MANAGER
   manual SCHEDULED IN_PROGRESS OWNER
@@ -39,7 +42,7 @@ const ALLOWED = `
   .map((line) => line.trim());
 
 const statuses = Object.values(RequestStatus);
-const vias: Via[] = ["manual", "quote"];
+const vias: Via[] = ["manual", "quote", "booking"];
 const everyEdge = vias.flatMap((via) =>
   statuses.flatMap((from) =>
     statuses.flatMap((to) => Object.values(Role).map((role) => ({ via, from, to, role }))),

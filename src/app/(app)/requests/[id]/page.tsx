@@ -7,13 +7,15 @@ import { styles } from "@/components/styles";
 import { getPageContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { formatDateTime, label } from "@/lib/labels";
-import { nextStatuses } from "@/lib/request-status";
+import { canTransition, nextStatuses } from "@/lib/request-status";
 import { ALL_ROLES, isStaff } from "@/lib/roles";
 import { listPartners } from "@/server/requests";
+import { listFreeSlots } from "@/server/visits";
 
 import { Invoice } from "./invoice";
 import { Quotes } from "./quotes";
 import { Timeline } from "./timeline";
+import { Visit } from "./visit";
 
 const moveLabels: Partial<Record<RequestStatus, string>> = {
   TRIAGED: "Mark as triaged",
@@ -37,6 +39,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           orderBy: { createdAt: "asc" },
         },
         invoices: { include: { payment: true }, orderBy: { createdAt: "asc" } },
+        visit: true,
         events: {
           include: { actor: { select: { name: true, email: true } } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -50,6 +53,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
     isStaff(actor.role) && (request.status === "NEW" || request.status === "TRIAGED");
   const partners = canAssign ? await db.$withRls(actor, (tx) => listPartners(tx, actor)) : [];
   const moves = nextStatuses(actor.role, request.status);
+  const canBook =
+    request.visit === null && canTransition(actor.role, request.status, "SCHEDULED", "booking");
+  const freeSlots = canBook
+    ? await db.$withRls(actor, (tx) => listFreeSlots(tx, actor, request.id))
+    : [];
 
   return (
     <>
@@ -121,6 +129,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         }
         canDecide={isStaff(actor.role) && request.status === "QUOTED"}
       />
+
+      <Visit requestId={request.id} visit={request.visit} canBook={canBook} slots={freeSlots} />
 
       {request.invoices.map((invoice) => (
         <Invoice key={invoice.id} invoice={invoice} canPay={isStaff(actor.role)} />

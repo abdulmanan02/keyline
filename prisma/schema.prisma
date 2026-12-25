@@ -44,6 +44,7 @@ model User {
   assignedRequests MaintenanceRequest[] @relation("RequestPartner")
   requestEvents    RequestEvent[]
   quotes           Quote[]
+  visitSlots       VisitSlot[]
 }
 
 model Membership {
@@ -167,6 +168,7 @@ model MaintenanceRequest {
   events       RequestEvent[]
   quotes       Quote[]
   invoices     Invoice[]
+  visit        VisitSlot?
 
   @@unique([id, organizationId])
   // Matches the list queries: one organization, newest first.
@@ -375,4 +377,22 @@ model Job {
   updatedAt   DateTime  @updatedAt
 
   @@index([status, runAt])
+}
+
+// A window a partner is free. Booking sets requestId; one visit per request. Overlapping windows for
+// the same partner are refused by an exclusion constraint in the migration.
+model VisitSlot {
+  id             String    @id @default(cuid())
+  organizationId String
+  partnerId      String
+  startsAt       DateTime
+  endsAt         DateTime
+  requestId      String?   @unique
+  bookedAt       DateTime?
+  createdAt      DateTime  @default(now())
+
+  partner User                @relation(fields: [partnerId], references: [id])
+  request MaintenanceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, partnerId, startsAt])
 }

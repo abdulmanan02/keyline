@@ -112,6 +112,21 @@ export async function loadFixtures(owner: PrismaClient) {
       stripePaymentIntentId: "pi_fixture_1",
     },
   });
+  const slot = (id: string, partnerId: string, day: number, requestId?: string) => ({
+    id,
+    organizationId: id === "slot_b" ? "org_b" : "org_a",
+    partnerId,
+    requestId,
+    startsAt: new Date(Date.UTC(2031, 0, day, 9)),
+    endsAt: new Date(Date.UTC(2031, 0, day, 10)),
+  });
+  await owner.visitSlot.createMany({
+    data: [
+      slot("slot_free", "partner_1", 1),
+      slot("slot_booked", "partner_2", 2, "request_2"),
+      slot("slot_b", "dual", 3),
+    ],
+  });
   await owner.auditLog.createMany({
     data: ["a", "b"].map((key) => ({
       id: `audit_${key}`,

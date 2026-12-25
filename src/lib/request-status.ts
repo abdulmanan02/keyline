@@ -2,8 +2,11 @@ import type { RequestStatus, Role } from "@prisma/client";
 
 import { STAFF_ROLES } from "@/lib/roles";
 
-/** "manual" transitions are buttons on the request; "quote" ones only happen through a quote. */
-export type Via = "manual" | "quote";
+/**
+ * "manual" transitions are buttons on the request; "quote" ones only happen through a quote, and
+ * "booking" ones by booking a visit time.
+ */
+export type Via = "manual" | "quote" | "booking";
 
 type Transition = { from: RequestStatus; to: RequestStatus; roles: readonly Role[]; via: Via };
 
@@ -27,6 +30,7 @@ export const TRANSITIONS: readonly Transition[] = [
   // A rejected quote sends the request back for another one.
   move("QUOTED", "TRIAGED", STAFF_ROLES, "quote"),
   move("APPROVED", "SCHEDULED", STAFF_ROLES),
+  move("APPROVED", "SCHEDULED", [...STAFF_ROLES, "TENANT"], "booking"),
   move("SCHEDULED", "IN_PROGRESS", staffAndPartner),
   move("IN_PROGRESS", "DONE", staffAndPartner),
   move("NEW", "CANCELLED", [...STAFF_ROLES, "TENANT"]),

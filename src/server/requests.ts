@@ -153,6 +153,13 @@ export async function transitionRequest(
   if (count === 0)
     throw new DomainError("Someone else just changed this request. Reload the page.");
 
+  if (to === "CANCELLED" && isStaff(actor.role)) {
+    await tx.visitSlot.updateMany({
+      where: { requestId },
+      data: { requestId: null, bookedAt: null },
+    });
+  }
+
   await tx.requestEvent.create({
     data: {
       organizationId: actor.organizationId,

@@ -36,6 +36,7 @@ memberships and the organizations they belong to.
 | MaintenanceRequest | read, create, update              | read, create, update              | read own, create for a currently leased unit, cancel while new | read assigned, move its status                  |
 | Quote              | read, approve or reject           | read, approve or reject           | none                                                           | read own, submit on an assigned triaged request |
 | RequestEvent       | read, add                         | read, add                         | on own requests: read, comment, attach                         | on assigned requests: read, comment, attach     |
+| VisitSlot          | read, book, release               | read, book, release               | own booking, and free times for their approved requests; book  | own: offer, read, withdraw                      |
 | AuditLog           | read, add                         | read, add                         | add only                                                       | add only                                        |
 | Invoice            | read, raise for an approved quote | read, raise for an approved quote | none                                                           | read for own quotes                             |
 | Payment            | read, start                       | read, start                       | none                                                           | none                                            |
