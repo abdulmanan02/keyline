@@ -350,3 +350,29 @@ model WebhookEvent {
 
   @@unique([provider, externalId])
 }
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  // Gave up after maxAttempts. Kept for someone to look at.
+  DEAD
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  status      JobStatus @default(PENDING)
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(8)
+  lastError   String?
+  lockedAt    DateTime?
+  // Set to make enqueuing the same work twice a no-op.
+  dedupeKey   String?   @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, runAt])
+}

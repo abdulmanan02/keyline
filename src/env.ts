@@ -12,6 +12,8 @@ const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     WORKER_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     STRIPE_WEBHOOK_SECRET: z.string().min(16),
+    // Sent as a bearer token by whatever calls the cron routes (Vercel Cron does this).
+    CRON_SECRET: z.string().min(16),
     APP_URL: z.url(),
     AUTH_SECRET: z.string().min(32),
     AUTH_GITHUB_ID: optionalString,
