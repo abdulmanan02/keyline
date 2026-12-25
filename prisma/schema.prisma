@@ -23,10 +23,11 @@ model Organization {
   slug      String   @unique
   createdAt DateTime @default(now())
 
-  memberships Membership[]
-  properties  Property[]
-  requests    MaintenanceRequest[]
-  auditLogs   AuditLog[]
+  memberships   Membership[]
+  properties    Property[]
+  requests      MaintenanceRequest[]
+  auditLogs     AuditLog[]
+  conversations AssistantConversation[]
 }
 
 model User {
@@ -401,4 +402,37 @@ model VisitSlot {
   request MaintenanceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, partnerId, startsAt])
+}
+
+// A chat with the assistant. Kept server side so that earlier turns cannot be forged by the client.
+model AssistantConversation {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  messages     AssistantMessage[]
+
+  @@unique([id, organizationId, userId])
+  @@index([organizationId, userId, updatedAt])
+}
+
+// Append only: the model provider rejects a history whose earlier turns have changed.
+model AssistantMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  organizationId String
+  userId         String
+  seq            Int
+  content        Json
+  model          String?
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime @default(now())
+
+  conversation AssistantConversation @relation(fields: [conversationId, organizationId, userId], references: [id, organizationId, userId], onDelete: Cascade)
+
+  @@unique([conversationId, seq])
 }

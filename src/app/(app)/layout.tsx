@@ -26,6 +26,11 @@ export default async function AppLayout({ children }: Readonly<{ children: React
               Requests
             </Link>
           )}
+          {activeMembership && (
+            <Link href="/assistant" className={styles.link}>
+              Assistant
+            </Link>
+          )}
           {activeMembership?.role === "PARTNER" && (
             <Link href="/availability" className={styles.link}>
               Availability

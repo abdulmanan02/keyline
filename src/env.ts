@@ -30,6 +30,14 @@ const envSchema = z
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     // Optional: without it, email goes to EMAIL_SERVER_HOST over SMTP.
     RESEND_API_KEY: optionalString,
+    // The assistant uses Claude when a key is set (or ASSISTANT_PROVIDER is "anthropic", to use an
+    // `ant auth login` profile). Otherwise, on localhost only, a rule-based demo.
+    ANTHROPIC_API_KEY: optionalString,
+    ASSISTANT_PROVIDER: z.preprocess(
+      (value) => value || undefined,
+      z.enum(["anthropic", "demo"]).optional(),
+    ),
+    ASSISTANT_MODEL: optionalString,
     // Test mode only: live keys are rejected on purpose. Leave empty to simulate payments locally.
     STRIPE_SECRET_KEY: optionalString.refine(
       (key) => !key || key.startsWith("sk_test_"),

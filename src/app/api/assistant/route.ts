@@ -1,0 +1,71 @@
+import { z } from "zod";
+
+import { auth } from "@/auth";
+import { parseEnv } from "@/env";
+import { db } from "@/lib/db";
+import { DomainError } from "@/lib/errors";
+import { guardErrorResponse, requireRole } from "@/lib/guards";
+import { assistantMode, createAnthropic } from "@/lib/llm";
+import { ALL_ROLES, type Actor } from "@/lib/roles";
+import { sendMessage, type AssistantEvent } from "@/server/assistant/conversation";
+import { demoLlm } from "@/server/assistant/demo-llm";
+
+export const maxDuration = 60;
+
+const body = z.object({
+  conversationId: z.string().min(1).optional(),
+  message: z.string().trim().min(1).max(2000),
+});
+
+const fail = (status: number, error: string) => Response.json({ error }, { status });
+
+/** One chat turn. The reply streams back as one JSON event per line. */
+export async function POST(request: Request) {
+  const env = parseEnv(process.env);
+  // Cookies are SameSite=Lax; checking the origin as well costs nothing.
+  if (request.headers.get("origin") !== new URL(env.APP_URL).origin) {
+    return fail(403, "Wrong origin");
+  }
+
+  let actor: Actor;
+  try {
+    const session = await auth();
+    actor = await requireRole(session?.activeMembership?.organizationId ?? "", ALL_ROLES);
+  } catch (error) {
+    return guardErrorResponse(error);
+  }
+
+  const parsed = body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail(400, "Write a message of up to 2000 characters");
+  const mode = assistantMode(env);
+  if (mode === "off") return fail(503, "The assistant is not set up");
+  const llm = mode === "demo" ? demoLlm : createAnthropic(env);
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const emit = (event: AssistantEvent) => {
+        // The reader may have gone; the turn still finishes and is saved.
+        if (!request.signal.aborted) {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        }
+      };
+      try {
+        await sendMessage(
+          { actor, llm, emit, asUser: (context, run) => db.$withRls(context, run) },
+          { conversationId: parsed.data.conversationId, text: parsed.data.message },
+        );
+      } catch (error) {
+        if (!(error instanceof DomainError)) console.error("Assistant turn failed", error);
+        const message =
+          error instanceof DomainError ? error.message : "Something went wrong. Please try again.";
+        emit({ type: "error", message });
+      }
+      emit({ type: "done" });
+      if (!request.signal.aborted) controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" },
+  });
+}
