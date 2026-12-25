@@ -1,7 +1,13 @@
 import type { RequestStatus } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { addComment, assignPartner, createRequest, transitionRequest } from "./requests";
+import {
+  addComment,
+  assignPartner,
+  createRequest,
+  listForTriage,
+  transitionRequest,
+} from "./requests";
 import { asActor, disconnect, fixtureActors, owner } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
 
@@ -117,5 +123,34 @@ describe("transitionRequest", () => {
       asActor(actor, (tx) => assignPartner(tx, actor, { requestId: "request_2", partnerId }));
     await expect(assign(manager, "tenant_1")).rejects.toThrow("not a partner");
     await expect(assign(tenant, "partner_1")).rejects.toThrow("Only managers");
+  });
+});
+
+describe("listForTriage", () => {
+  const page = (params: Parameters<typeof listForTriage>[2], size: number) =>
+    asActor(manager, (tx) => listForTriage(tx, manager, params, size));
+
+  it("pages through every request once, even when timestamps tie", async () => {
+    await owner.maintenanceRequest.updateMany({
+      where: { organizationId: "org_a" },
+      data: { createdAt: new Date("2026-01-01T00:00:00Z") },
+    });
+    const total = await owner.maintenanceRequest.count({ where: { organizationId: "org_a" } });
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const result = await page({ cursor }, 2);
+      seen.push(...result.requests.map((r) => r.id));
+      cursor = result.nextCursor ?? undefined;
+    } while (cursor);
+
+    expect(seen).toHaveLength(total);
+    expect(new Set(seen).size).toBe(total);
+  });
+
+  it("filters by property and status", async () => {
+    const { requests } = await page({ propertyId: "property_2", status: "NEW" }, 10);
+    expect(requests.map((r) => r.id)).toEqual(["request_2"]);
   });
 });

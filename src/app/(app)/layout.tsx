@@ -27,6 +27,11 @@ export default async function AppLayout({ children }: Readonly<{ children: React
             </Link>
           )}
           {staff && (
+            <Link href="/triage" className={styles.link}>
+              Triage
+            </Link>
+          )}
+          {staff && (
             <Link href="/properties" className={styles.link}>
               Properties
             </Link>

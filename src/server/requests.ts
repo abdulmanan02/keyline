@@ -1,6 +1,7 @@
 import { Priority, RequestCategory, RequestStatus, type Prisma } from "@prisma/client";
 import { z } from "zod";
 
+import { decodeCursor, encodeCursor } from "@/lib/cursor";
 import { DomainError } from "@/lib/errors";
 import { canTransition, type Via } from "@/lib/request-status";
 import { isStaff, type Actor } from "@/lib/roles";
@@ -194,4 +195,52 @@ export async function assignPartner(
       body: `Assigned to ${partner.user.name ?? partner.user.email}`,
     },
   });
+}
+
+// Values come from the URL, so anything unrecognised is ignored rather than reported.
+export const triageParams = z.object({
+  status: z.enum(RequestStatus).optional().catch(undefined),
+  priority: z.enum(Priority).optional().catch(undefined),
+  category: z.enum(RequestCategory).optional().catch(undefined),
+  propertyId: z.string().min(1).optional().catch(undefined),
+  cursor: z.string().optional().catch(undefined),
+});
+
+export const TRIAGE_PAGE_SIZE = 20;
+
+/** Newest first, one page at a time. */
+export async function listForTriage(
+  tx: Tx,
+  actor: Actor,
+  { status, priority, category, propertyId, cursor }: z.infer<typeof triageParams>,
+  pageSize = TRIAGE_PAGE_SIZE,
+) {
+  const after = decodeCursor(cursor);
+  const rows = await tx.maintenanceRequest.findMany({
+    where: {
+      organizationId: actor.organizationId,
+      status,
+      priority,
+      category,
+      unit: propertyId ? { propertyId } : undefined,
+      // "Older than the cursor". The first condition lets the index skip straight to the page.
+      ...(after
+        ? {
+            createdAt: { lte: after.createdAt },
+            OR: [{ createdAt: { lt: after.createdAt } }, { id: { lt: after.id } }],
+          }
+        : {}),
+    },
+    include: {
+      unit: { include: { property: { select: { name: true } } } },
+      partner: { select: { name: true, email: true } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    // One extra row shows whether there is another page.
+    take: pageSize + 1,
+  });
+
+  const requests = rows.slice(0, pageSize);
+  const last = requests.at(-1);
+  return { requests, nextCursor: rows.length > pageSize && last ? encodeCursor(last) : null };
 }
