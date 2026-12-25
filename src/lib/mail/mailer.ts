@@ -30,7 +30,14 @@ export function createResendMailer(apiKey: string, from: string): Mailer {
   return {
     async send(email, key) {
       // Resend reports failures in the result instead of throwing.
-      const { error } = await resend.emails.send({ from, ...email }, { idempotencyKey: key });
+      const attachments = email.attachments?.map((file) => ({
+        ...file,
+        content: Buffer.from(file.content).toString("base64"),
+      }));
+      const { error } = await resend.emails.send(
+        { from, ...email, attachments },
+        { idempotencyKey: key },
+      );
       if (error) throw new Error(`Resend: ${error.message}`);
     },
   };

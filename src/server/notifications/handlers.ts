@@ -34,7 +34,7 @@ export function createNotificationHandlers({ db, mailer, appUrl }: NotificationD
 
     async "email.send"(payload) {
       const { kind, id, userId } = emailPayload.parse(payload);
-      const { subject, props, requestId } = await describeNotification(db, kind, id);
+      const { subject, props, requestId, attachments } = await describeNotification(db, kind, id);
       const { email } = await db.user.findUniqueOrThrow({
         where: { id: userId },
         select: { email: true },
@@ -46,7 +46,7 @@ export function createNotificationHandlers({ db, mailer, appUrl }: NotificationD
         }),
       );
       await mailer.send(
-        { to: email, subject, html, text: toPlainText(html) },
+        { to: email, subject, html, text: toPlainText(html), attachments },
         `${kind}:${id}:${userId}`,
       );
     },

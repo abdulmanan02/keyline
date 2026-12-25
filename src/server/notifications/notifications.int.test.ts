@@ -93,6 +93,10 @@ describe("notification emails", () => {
     await drain();
 
     expect(await recipients()).toEqual(["partner_1", "tenant_1"]);
+    for (const email of sent) {
+      expect(email.attachments?.[0].filename).toBe("visit.ics");
+      expect(email.attachments?.[0].content).toContain("DTSTART:20310101T090000Z");
+    }
   });
 
   it("retries only the recipient whose email failed", async () => {

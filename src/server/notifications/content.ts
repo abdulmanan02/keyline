@@ -1,7 +1,9 @@
 import type { PrismaClient } from "@prisma/client";
 
 import type { NotificationProps } from "@/emails/notification";
+import { buildCalendarFile } from "@/lib/ics";
 import { formatDateTime, label } from "@/lib/labels";
+import type { Attachment } from "@/lib/mail/mailer";
 import { formatMoney } from "@/lib/money";
 import { STAFF_ROLES } from "@/lib/roles";
 import type { NotificationKind } from "@/server/notifications/enqueue";
@@ -11,6 +13,7 @@ export type Notification = {
   recipientIds: string[];
   props: Omit<NotificationProps, "actionUrl">;
   requestId: string;
+  attachments?: Attachment[];
 };
 
 const requestDetails = {
@@ -59,6 +62,20 @@ export async function describeNotification(
         heading: "A visit is booked",
         lines: [request.title, where, formatDateTime(request.visit.startsAt)],
       },
+      attachments: [
+        {
+          filename: "visit.ics",
+          contentType: "text/calendar; charset=utf-8; method=PUBLISH",
+          content: buildCalendarFile({
+            uid: `${request.visit.id}@keyline`,
+            start: request.visit.startsAt,
+            end: request.visit.endsAt,
+            summary: `Maintenance visit: ${request.title}`,
+            location: `${unit.label}, ${unit.property.addressLine}, ${unit.property.city} ${unit.property.postcode}`,
+            description: request.description,
+          }),
+        },
+      ],
     };
   }
 
