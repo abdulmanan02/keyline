@@ -41,6 +41,26 @@ describe("stripe webhook", () => {
     expect(await state()).toMatchObject({ payment: "SUCCEEDED", invoice: "PAID" });
   });
 
+  it("treats a second delivery of the same event as a no-op", async () => {
+    const same = event("succeeded");
+    await expect(deliver(same)).resolves.toMatchObject({ body: { duplicate: false } });
+    const paidAt = (await owner.invoice.findUniqueOrThrow({ where: { id: "invoice_1" } })).paidAt;
+
+    await expect(deliver(same)).resolves.toMatchObject({ body: { duplicate: true } });
+    expect(await owner.webhookEvent.count()).toBe(1);
+    expect(await owner.auditLog.count({ where: { action: "payment.succeeded" } })).toBe(1);
+    const invoice = await owner.invoice.findUniqueOrThrow({ where: { id: "invoice_1" } });
+    expect(invoice.paidAt).toEqual(paidAt);
+  });
+
+  it("copes with the same event arriving twice at once", async () => {
+    const same = event("succeeded");
+    const results = await Promise.all([deliver(same), deliver(same)]);
+
+    expect(results.map((r) => r.body.duplicate).sort()).toEqual([false, true]);
+    expect(await owner.auditLog.count({ where: { action: "payment.succeeded" } })).toBe(1);
+  });
+
   it("refuses a success for the wrong amount", async () => {
     await expect(deliver(event("succeeded", 1))).rejects.toThrow("does not match");
     expect(await state()).toMatchObject({ payment: "PENDING", invoice: "OPEN" });

@@ -16,7 +16,7 @@ const memberships: [userId: string, organizationId: string, role: Role][] = [
 ];
 
 export async function loadFixtures(owner: PrismaClient) {
-  await owner.$executeRaw`TRUNCATE "Organization", "User" CASCADE`;
+  await owner.$executeRaw`TRUNCATE "Organization", "User", "WebhookEvent" CASCADE`;
 
   await owner.organization.createMany({
     data: [

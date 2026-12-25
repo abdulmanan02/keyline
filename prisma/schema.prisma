@@ -338,3 +338,15 @@ model Payment {
   @@unique([invoiceId, organizationId])
   @@index([organizationId])
 }
+
+// One row per event a provider has sent. The unique key is what makes redelivery harmless.
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  externalId  String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([provider, externalId])
+}

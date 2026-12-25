@@ -27,6 +27,22 @@ export async function handleStripeWebhook(
   const event = paymentEventSchema.safeParse(verified);
   if (!event.success) return { status: 400, body: { error: "Unexpected event shape" } };
 
-  await db.$transaction((tx) => applyPaymentEvent(tx, event.data));
-  return { status: 200, body: { received: true } };
+  const duplicate = await db.$transaction(async (tx) => {
+    // ON CONFLICT DO NOTHING: of two simultaneous deliveries, one inserts and the other waits for
+    // it to commit and then inserts nothing. If processing fails, the row is rolled back too, so
+    // the provider's retry is treated as new.
+    const { count } = await tx.webhookEvent.createMany({
+      data: [{ provider: "stripe", externalId: event.data.id, payload: event.data }],
+      skipDuplicates: true,
+    });
+    if (count === 0) return true;
+
+    await applyPaymentEvent(tx, event.data);
+    await tx.webhookEvent.update({
+      where: { provider_externalId: { provider: "stripe", externalId: event.data.id } },
+      data: { processedAt: new Date() },
+    });
+    return false;
+  });
+  return { status: 200, body: { received: true, duplicate } };
 }
