@@ -11,6 +11,7 @@ import { nextStatuses } from "@/lib/request-status";
 import { ALL_ROLES, isStaff } from "@/lib/roles";
 import { listPartners } from "@/server/requests";
 
+import { Quotes } from "./quotes";
 import { Timeline } from "./timeline";
 
 const moveLabels: Partial<Record<RequestStatus, string>> = {
@@ -29,6 +30,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       where: { id, organizationId: actor.organizationId },
       include: {
         unit: { include: { property: true } },
+        // Row level security returns none to tenants, and a partner only their own.
+        quotes: {
+          include: { partner: { select: { name: true, email: true } } },
+          orderBy: { createdAt: "asc" },
+        },
         events: {
           include: { actor: { select: { name: true, email: true } } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -102,6 +108,17 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </label>
         </ActionForm>
       )}
+
+      <Quotes
+        requestId={request.id}
+        quotes={request.quotes}
+        canQuote={
+          actor.role === "PARTNER" &&
+          request.status === "TRIAGED" &&
+          request.partnerId === actor.userId
+        }
+        canDecide={isStaff(actor.role) && request.status === "QUOTED"}
+      />
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">History</h2>
       <Timeline events={request.events} />

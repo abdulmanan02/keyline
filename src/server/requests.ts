@@ -94,7 +94,7 @@ export const commentInput = z.object({
   body: z.string().trim().min(1, "Write a comment first").max(2000, "Comment is too long"),
 });
 
-async function findRequest(tx: Tx, actor: Actor, requestId: string) {
+export async function findRequest(tx: Tx, actor: Actor, requestId: string) {
   const request = await tx.maintenanceRequest.findFirst({
     where: { id: requestId, organizationId: actor.organizationId },
   });

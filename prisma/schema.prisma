@@ -3,9 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   // Restricted role the application runs as; row level security applies to it.
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
   // Owner role, used only by migrations and the seed.
   directUrl = env("DIRECT_DATABASE_URL")
 }
@@ -42,6 +42,7 @@ model User {
   createdRequests  MaintenanceRequest[] @relation("RequestCreator")
   assignedRequests MaintenanceRequest[] @relation("RequestPartner")
   requestEvents    RequestEvent[]
+  quotes           Quote[]
 }
 
 model Membership {
@@ -163,6 +164,7 @@ model MaintenanceRequest {
   createdBy    User           @relation("RequestCreator", fields: [createdById], references: [id])
   partner      User?          @relation("RequestPartner", fields: [partnerId], references: [id])
   events       RequestEvent[]
+  quotes       Quote[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -234,4 +236,33 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+enum QuoteStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// At most one pending and one approved quote per request (partial indexes in the migration).
+model Quote {
+  id             String      @id @default(cuid())
+  organizationId String
+  requestId      String
+  partnerId      String
+  // In the currency's minor unit (pence), so no rounding.
+  amount         Int
+  currency       String      @default("GBP")
+  note           String?
+  status         QuoteStatus @default(PENDING)
+  createdAt      DateTime    @default(now())
+  decidedAt      DateTime?
+  decidedById    String?
+
+  request MaintenanceRequest @relation(fields: [requestId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  partner User               @relation(fields: [partnerId], references: [id])
+
+  @@index([organizationId])
+  @@index([requestId])
+  @@index([partnerId])
 }

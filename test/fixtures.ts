@@ -91,6 +91,13 @@ export async function loadFixtures(owner: PrismaClient) {
       },
     ],
   });
+  await owner.quote.createMany({
+    data: [
+      { id: "quote_1", organizationId: "org_a", requestId: "request_1", partnerId: "partner_1" },
+      { id: "quote_2", organizationId: "org_a", requestId: "request_2", partnerId: "partner_2" },
+      { id: "quote_b", organizationId: "org_b", requestId: "request_b", partnerId: "dual" },
+    ].map((quote) => ({ ...quote, amount: 10_000 })),
+  });
   await owner.requestEvent.createMany({
     data: [
       { id: "event_1", organizationId: "org_a", requestId: "request_1", type: "COMMENT" },

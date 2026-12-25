@@ -27,14 +27,15 @@ Use `tx` inside the callback. A query on `db` itself runs outside the transactio
 All rows are limited to the organization in context, except that users can always read their own
 memberships and the organizations they belong to.
 
-| Table              | Owner                | Manager              | Tenant                                                         | Partner                                     |
-| ------------------ | -------------------- | -------------------- | -------------------------------------------------------------- | ------------------------------------------- |
-| Organization       | read, rename         | read                 | read                                                           | read                                        |
-| Membership         | full                 | read                 | own                                                            | own                                         |
-| Property, Unit     | full                 | full                 | read, where they hold a lease                                  | read, where assigned a job                  |
-| Lease              | full                 | full                 | read own                                                       | none                                        |
-| MaintenanceRequest | read, create, update | read, create, update | read own, create for a currently leased unit, cancel while new | read assigned, move its status              |
-| RequestEvent       | read, add            | read, add            | on own requests: read, comment, attach                         | on assigned requests: read, comment, attach |
+| Table              | Owner                   | Manager                 | Tenant                                                         | Partner                                         |
+| ------------------ | ----------------------- | ----------------------- | -------------------------------------------------------------- | ----------------------------------------------- |
+| Organization       | read, rename            | read                    | read                                                           | read                                            |
+| Membership         | full                    | read                    | own                                                            | own                                             |
+| Property, Unit     | full                    | full                    | read, where they hold a lease                                  | read, where assigned a job                      |
+| Lease              | full                    | full                    | read own                                                       | none                                            |
+| MaintenanceRequest | read, create, update    | read, create, update    | read own, create for a currently leased unit, cancel while new | read assigned, move its status                  |
+| Quote              | read, approve or reject | read, approve or reject | none                                                           | read own, submit on an assigned triaged request |
+| RequestEvent       | read, add               | read, add               | on own requests: read, comment, attach                         | on assigned requests: read, comment, attach     |
 
 No role can delete a request, or edit or delete history. `src/lib/access-matrix.int.test.ts` checks
 this table against the database.

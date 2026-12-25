@@ -39,6 +39,7 @@ const reads = {
   lease: async (tx: Tx) => (await tx.lease.findMany()).map((r) => r.id),
   request: async (tx: Tx) => (await tx.maintenanceRequest.findMany()).map((r) => r.id),
   event: async (tx: Tx) => (await tx.requestEvent.findMany()).map((r) => r.id),
+  quote: async (tx: Tx) => (await tx.quote.findMany()).map((r) => r.id),
 };
 
 const everyMember = [
@@ -64,6 +65,7 @@ const readable: Record<keyof typeof reads, Record<ActorRole, string[]>> = {
   lease: staffAndOthers(["lease_1", "lease_2", "lease_former"], ["lease_1"], []),
   request: staffAndOthers(["request_1", "request_2"], ["request_1"], ["request_1"]),
   event: staffAndOthers(["event_1", "event_2"], ["event_1"], ["event_1"]),
+  quote: staffAndOthers(["quote_1", "quote_2"], [], ["quote_1"]),
 };
 
 describe("read matrix", () => {
@@ -222,6 +224,23 @@ const writes: [
     (tx) => many(tx.requestEvent.updateMany({ where: { id: "event_1" }, data: { body: "x" } })),
   ],
   ["delete history", [], (tx) => many(tx.requestEvent.deleteMany({ where: { id: "event_1" } }))],
+  [
+    "approve a quote",
+    staff,
+    (tx, me) =>
+      many(
+        tx.quote.updateMany({
+          where: { id: "quote_1" },
+          data: { status: "APPROVED", decidedById: me, decidedAt: new Date() },
+        }),
+      ),
+  ],
+  [
+    "change a quote's amount",
+    [],
+    (tx) => many(tx.quote.updateMany({ where: { id: "quote_1" }, data: { amount: 1 } })),
+  ],
+  ["delete a quote", [], (tx) => many(tx.quote.deleteMany({ where: { id: "quote_1" } }))],
 ];
 
 describe("write matrix", () => {
