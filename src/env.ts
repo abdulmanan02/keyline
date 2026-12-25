@@ -12,6 +12,8 @@ const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     WORKER_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     STRIPE_WEBHOOK_SECRET: z.string().min(16),
+    // Signs inbound messages.
+    INBOUND_WEBHOOK_SECRET: z.string().min(16),
     // Sent as a bearer token by whatever calls the cron routes (Vercel Cron does this).
     CRON_SECRET: z.string().min(16),
     APP_URL: z.url(),
@@ -45,6 +47,11 @@ const envSchema = z
   .refine(
     (env) => isLocal(env.APP_URL) || env.STRIPE_WEBHOOK_SECRET !== "whsec_local_development_only",
     { message: "Use a real webhook secret outside localhost", path: ["STRIPE_WEBHOOK_SECRET"] },
+  )
+  .refine(
+    (env) =>
+      isLocal(env.APP_URL) || env.INBOUND_WEBHOOK_SECRET !== "local-inbound-secret-change-me",
+    { message: "Use a real inbound secret outside localhost", path: ["INBOUND_WEBHOOK_SECRET"] },
   )
   .refine((env) => Boolean(env.AUTH_GITHUB_ID) === Boolean(env.AUTH_GITHUB_SECRET), {
     message: "Set both AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or neither",

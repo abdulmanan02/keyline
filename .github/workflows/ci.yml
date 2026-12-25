@@ -34,6 +34,7 @@ jobs:
       APP_URL: http://localhost:3000
       STRIPE_WEBHOOK_SECRET: whsec_local_development_only
       CRON_SECRET: ci-only-cron-secret
+      INBOUND_WEBHOOK_SECRET: ci-only-inbound-secret
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else
       EMAIL_SERVER_HOST: localhost
       EMAIL_SERVER_PORT: "1025"

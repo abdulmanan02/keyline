@@ -1,6 +1,7 @@
 import { after } from "next/server";
 
 import { parseEnv } from "@/env";
+import { db as appDb } from "@/lib/db";
 import { getWorkerDb } from "@/lib/db-worker";
 import { createMailer } from "@/lib/mail/mailer";
 import { createJobHandlers } from "@/server/jobs/handlers";
@@ -9,7 +10,12 @@ import { runDueJobs } from "@/server/jobs/queue";
 export async function runJobs() {
   const env = parseEnv(process.env);
   const db = getWorkerDb();
-  const handlers = createJobHandlers({ db, mailer: createMailer(env), appUrl: env.APP_URL });
+  const handlers = createJobHandlers({
+    db,
+    asUser: (context, run) => appDb.$withRls(context, run),
+    mailer: createMailer(env),
+    appUrl: env.APP_URL,
+  });
 
   // A job can queue more jobs (one email per recipient), so go round again until quiet.
   const total = { succeeded: 0, retried: 0, dead: 0 };

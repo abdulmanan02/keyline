@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { asActor, disconnect, fixtureActors, owner, worker } from "../../../test/clients";
+import { asActor, db, disconnect, fixtureActors, owner, worker } from "../../../test/clients";
 import { loadFixtures } from "../../../test/fixtures";
 import type { Email, Mailer } from "../../lib/mail/mailer";
 import { createJobHandlers } from "../jobs/handlers";
@@ -23,7 +23,12 @@ const mailer: Mailer = {
 
 /** Run the queue a few times over, so that jobs queued by jobs run too. */
 async function drain(aheadMs = 0) {
-  const handlers = createJobHandlers({ db: worker, mailer, appUrl: "http://localhost:3000" });
+  const handlers = createJobHandlers({
+    db: worker,
+    asUser: (context, run) => db.$withRls(context, run),
+    mailer,
+    appUrl: "http://localhost:3000",
+  });
   for (let round = 0; round < 3; round++) {
     await runDueJobs(worker, handlers, { now: new Date(Date.now() + aheadMs) });
   }

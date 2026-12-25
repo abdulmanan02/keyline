@@ -32,6 +32,8 @@ model Organization {
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
+  // E.164, to match inbound messages to a person.
+  phone         String?   @unique
   name          String?
   emailVerified DateTime?
   image         String?
@@ -160,6 +162,8 @@ model MaintenanceRequest {
   slaDueAt       DateTime?
   // Set once, by the cron job, when the due time passes with the work unfinished.
   slaBreachedAt  DateTime?
+  // Where the request came from, when not the app itself. Unique so it is raised once.
+  externalRef    String?         @unique
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 

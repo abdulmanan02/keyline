@@ -8,6 +8,7 @@ const valid = {
   WORKER_DATABASE_URL: "postgresql://worker:pass@localhost:5432/db",
   STRIPE_WEBHOOK_SECRET: "whsec_local_development_only",
   CRON_SECRET: "a-long-cron-secret",
+  INBOUND_WEBHOOK_SECRET: "a-long-inbound-secret",
   AUTH_SECRET: "x".repeat(32),
   EMAIL_SERVER_HOST: "localhost",
   EMAIL_SERVER_PORT: "1025",

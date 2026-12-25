@@ -50,6 +50,7 @@ export async function createRequest(
   actor: Actor,
   input: z.infer<typeof newRequestInput>,
   attachments: Attachment[],
+  externalRef?: string,
 ) {
   const units = await listUnitsForNewRequest(tx, actor);
   if (!units.some((unit) => unit.id === input.unitId)) {
@@ -61,6 +62,7 @@ export async function createRequest(
   const request = await tx.maintenanceRequest.create({
     data: {
       ...input,
+      externalRef,
       organizationId,
       createdById: userId,
       slaDueAt: slaDueDate(input.priority, now),

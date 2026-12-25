@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createJobHandlers } from "./jobs/handlers";
 import { runDueJobs } from "./jobs/queue";
 import { handleStripeWebhook } from "./stripe-webhook";
-import { disconnect, owner, worker } from "../../test/clients";
+import { db, disconnect, owner, worker } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
 import { buildSimulatedEvent, type SimulatedOutcome } from "../lib/payments/simulate";
 
@@ -16,6 +16,7 @@ const deliver = ({ payload, signature }: ReturnType<typeof event>) =>
   handleStripeWebhook(payload, signature, { db: worker, secret });
 const handlers = createJobHandlers({
   db: worker,
+  asUser: (context, run) => db.$withRls(context, run),
   mailer: { send: async () => {} },
   appUrl: "http://localhost:3000",
 });

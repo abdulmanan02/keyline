@@ -3,13 +3,14 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { queueDailyDigests, ukDate } from "./digest";
 import { createJobHandlers } from "./jobs/handlers";
 import { runDueJobs } from "./jobs/queue";
-import { disconnect, owner, worker } from "../../test/clients";
+import { db, disconnect, owner, worker } from "../../test/clients";
 import { loadFixtures } from "../../test/fixtures";
 import type { Email } from "../lib/mail/mailer";
 
 let sent: Email[];
 const handlers = createJobHandlers({
   db: worker,
+  asUser: (context, run) => db.$withRls(context, run),
   mailer: { send: async (email) => void sent.push(email) },
   appUrl: "http://localhost:3000",
 });

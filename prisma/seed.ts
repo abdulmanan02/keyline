@@ -11,6 +11,12 @@ const organizations = [
   { key: "birch", name: "Birch Lettings", city: "Bristol", postcode: "BS1 5TR" },
 ];
 
+// Numbers Ofcom reserves for fiction. Only tenants send messages, so only they have one.
+const tenantPhones: Record<string, string> = {
+  acme: "+447700900001",
+  birch: "+447700900002",
+};
+
 const roles: Role[] = ["OWNER", "MANAGER", "TENANT", "PARTNER"];
 
 async function seedOrganization({ key, name, city, postcode }: (typeof organizations)[number]) {
@@ -24,10 +30,11 @@ async function seedOrganization({ key, name, city, postcode }: (typeof organizat
   for (const role of roles) {
     const label = role.toLowerCase();
     const userId = `user_${key}_${label}`;
+    const phone = role === "TENANT" ? tenantPhones[key] : null;
     await db.user.upsert({
       where: { id: userId },
-      update: {},
-      create: { id: userId, email: `${label}@${key}.test`, name: `${name} ${label}` },
+      update: { phone },
+      create: { id: userId, email: `${label}@${key}.test`, name: `${name} ${label}`, phone },
     });
     await db.membership.upsert({
       where: { userId_organizationId: { userId, organizationId } },
