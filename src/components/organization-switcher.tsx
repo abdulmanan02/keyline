@@ -5,8 +5,8 @@ type Props = { memberships: MembershipSummary[]; activeOrganizationId: string };
 
 export function OrganizationSwitcher({ memberships, activeOrganizationId }: Props) {
   return (
-    <form action={switchOrganization} className="mt-4 flex items-center gap-2">
-      <label htmlFor="organizationId" className="text-sm font-medium">
+    <form action={switchOrganization} className="flex items-center gap-2">
+      <label htmlFor="organizationId" className="sr-only">
         Organization
       </label>
       <select

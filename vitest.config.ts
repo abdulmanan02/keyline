@@ -17,6 +17,9 @@ export default defineConfig({
           name: "integration",
           include: ["src/**/*.int.test.ts"],
           globalSetup: ["./test/global-setup.ts"],
+          // The files share one database, so run them one after another.
+          pool: "forks",
+          poolOptions: { forks: { singleFork: true } },
         },
       },
     ],
