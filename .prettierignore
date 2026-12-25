@@ -1,5 +1,7 @@
 .next
 coverage
+test-results
+playwright-report
 pnpm-lock.yaml
 prisma/migrations
 /PROJECT_PLAN.md

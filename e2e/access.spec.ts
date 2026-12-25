@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+import { raiseRequest, signIn } from "./support";
+
+test("people see only what is theirs", async ({ browser, request }) => {
+  const tenant = await signIn(browser, "tenant@acme.test");
+  const url = await raiseRequest(tenant, "Damp in the hall");
+
+  await test.step("another organization cannot open the request", async () => {
+    const outsider = await signIn(browser, "manager@birch.test");
+    const response = await outsider.goto(url);
+    expect(response?.status()).toBe(404);
+  });
+
+  await test.step("a partner who is not assigned cannot either", async () => {
+    const partner = await signIn(browser, "partner@acme.test");
+    expect((await partner.goto(url))?.status()).toBe(404);
+  });
+
+  await test.step("a tenant cannot open the staff pages", async () => {
+    await tenant.goto("/triage");
+    await expect(tenant.getByRole("heading", { name: "Triage" })).toHaveCount(0);
+  });
+
+  await test.step("and nobody signed out gets anything", async () => {
+    await expect((await request.get("/api/availability?requestId=x")).status()).toBe(401);
+    await expect((await request.get("/api/cron/sla")).status()).toBe(401);
+  });
+});
