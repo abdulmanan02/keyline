@@ -6,6 +6,7 @@ import { DomainError } from "@/lib/errors";
 import { canTransition, type Via } from "@/lib/request-status";
 import { isStaff, type Actor } from "@/lib/roles";
 import { slaDueDate } from "@/lib/sla";
+import { audit } from "@/server/audit";
 
 type Tx = Prisma.TransactionClient;
 
@@ -72,6 +73,12 @@ export async function createRequest(
       type: "STATUS_CHANGE",
       toStatus: "NEW",
     },
+  });
+  await audit(tx, actor, {
+    action: "request.created",
+    entityType: "request",
+    entityId: request.id,
+    after: { status: "NEW", title: request.title, priority: request.priority },
   });
   for (const attachment of attachments) {
     await tx.requestEvent.create({
@@ -156,6 +163,13 @@ export async function transitionRequest(
       toStatus: to,
     },
   });
+  await audit(tx, actor, {
+    action: "request.status_changed",
+    entityType: "request",
+    entityId: requestId,
+    before: { status: from },
+    after: { status: to },
+  });
 }
 
 export const assignInput = z.object({
@@ -186,6 +200,13 @@ export async function assignPartner(
   if (!partner) throw new DomainError("That person is not a partner here");
 
   await tx.maintenanceRequest.update({ where: { id: requestId }, data: { partnerId } });
+  await audit(tx, actor, {
+    action: "request.partner_assigned",
+    entityType: "request",
+    entityId: requestId,
+    before: { partnerId: request.partnerId },
+    after: { partnerId },
+  });
   await tx.requestEvent.create({
     data: {
       organizationId: actor.organizationId,

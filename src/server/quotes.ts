@@ -4,6 +4,7 @@ import { z } from "zod";
 import { DomainError } from "@/lib/errors";
 import { parseAmount } from "@/lib/money";
 import type { Actor } from "@/lib/roles";
+import { audit } from "@/server/audit";
 import { findRequest, transitionRequest } from "@/server/requests";
 
 type Tx = Prisma.TransactionClient;
@@ -48,6 +49,12 @@ export async function submitQuote(
       note: note || null,
     },
   });
+  await audit(tx, actor, {
+    action: "quote.submitted",
+    entityType: "quote",
+    entityId: quote.id,
+    after: { requestId, amount, currency: quote.currency, status: quote.status },
+  });
   await transitionRequest(tx, actor, requestId, "QUOTED", "quote");
   return quote;
 }
@@ -72,6 +79,14 @@ export async function decideQuote(
     },
   });
   if (count === 0) throw new DomainError("This quote has already been decided");
+
+  await audit(tx, actor, {
+    action: approved ? "quote.approved" : "quote.rejected",
+    entityType: "quote",
+    entityId: quoteId,
+    before: { status: "PENDING" },
+    after: { status: approved ? "APPROVED" : "REJECTED" },
+  });
 
   // Fails, and rolls the decision back, if the request has since been cancelled.
   const to = approved ? "APPROVED" : "TRIAGED";

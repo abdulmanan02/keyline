@@ -98,6 +98,15 @@ export async function loadFixtures(owner: PrismaClient) {
       { id: "quote_b", organizationId: "org_b", requestId: "request_b", partnerId: "dual" },
     ].map((quote) => ({ ...quote, amount: 10_000 })),
   });
+  await owner.auditLog.createMany({
+    data: ["a", "b"].map((key) => ({
+      id: `audit_${key}`,
+      organizationId: `org_${key}`,
+      action: "request.created",
+      entityType: "request",
+      entityId: "x",
+    })),
+  });
   await owner.requestEvent.createMany({
     data: [
       { id: "event_1", organizationId: "org_a", requestId: "request_1", type: "COMMENT" },

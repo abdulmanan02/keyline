@@ -36,6 +36,7 @@ memberships and the organizations they belong to.
 | MaintenanceRequest | read, create, update    | read, create, update    | read own, create for a currently leased unit, cancel while new | read assigned, move its status                  |
 | Quote              | read, approve or reject | read, approve or reject | none                                                           | read own, submit on an assigned triaged request |
 | RequestEvent       | read, add               | read, add               | on own requests: read, comment, attach                         | on assigned requests: read, comment, attach     |
+| AuditLog           | read, add               | read, add               | add only                                                       | add only                                        |
 
 No role can delete a request, or edit or delete history. `src/lib/access-matrix.int.test.ts` checks
 this table against the database.

@@ -1,0 +1,19 @@
+import type { Prisma } from "@prisma/client";
+
+import type { Actor } from "@/lib/roles";
+
+type Entry = {
+  action: string;
+  entityType: "property" | "unit" | "request" | "quote" | "payment" | "visit";
+  entityId: string;
+  before?: Prisma.InputJsonObject;
+  after?: Prisma.InputJsonObject;
+};
+
+/** Record a change. Pass the transaction that makes the change, so both happen or neither. */
+export async function audit(tx: Prisma.TransactionClient, actor: Actor, entry: Entry) {
+  // createMany has no RETURNING, so roles that cannot read the log can still write to it.
+  await tx.auditLog.createMany({
+    data: [{ ...entry, organizationId: actor.organizationId, actorId: actor.userId }],
+  });
+}

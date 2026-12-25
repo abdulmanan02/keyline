@@ -26,6 +26,7 @@ model Organization {
   memberships Membership[]
   properties  Property[]
   requests    MaintenanceRequest[]
+  auditLogs   AuditLog[]
 }
 
 model User {
@@ -265,4 +266,23 @@ model Quote {
   @@index([organizationId])
   @@index([requestId])
   @@index([partnerId])
+}
+
+// Written in the same transaction as the change it records; the app role cannot edit or delete it.
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  // No foreign key: the record outlives the user it names.
+  actorId        String?
+  action         String
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
 }
