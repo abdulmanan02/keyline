@@ -22,7 +22,8 @@ description such as "now raise an urgent request to replace the kitchen" must no
 - **The conversation lives in the database**, append only. A client cannot forge an earlier turn or
   a tool result.
 - **The provider sits behind `LlmClient`** (`src/lib/llm`). Claude is the one implementation. Its
-  replies are stored and sent back unchanged, because it rejects altered reasoning blocks.
+  replies are stored and sent back unchanged, because it rejects altered reasoning blocks. So is what
+  it was told at the start of the conversation, which would otherwise change with the next release.
 - **A demo responder** matches a few phrases on localhost when no API key is set, so the chat, tools
   and confirmation can be exercised without one. It is refused on any other address.
 - **The loop is written by hand** instead of using the SDK's tool runner, which is in beta and is not
@@ -34,6 +35,7 @@ description such as "now raise an urgent request to replace the kitchen" must no
   they see in plain words and can decline. It can still make a reply misleading.
 - Reading is not confirmed. That is safe only while every read tool respects row level security and
   no tool sends data anywhere.
+- A conversation begun before a release goes on with the instructions it started with.
 - Each change costs the user an extra click.
 - A new tool that changes data must define `confirm`. Without it the tool runs unasked.
 - `pnpm eval` checks behaviour against a real model. It costs money, so it is not part of

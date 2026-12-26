@@ -1,24 +1,33 @@
 import type { Prisma, ToolOutcome } from "@prisma/client";
 
 import { DomainError } from "@/lib/errors";
-import { formatDateTime } from "@/lib/labels";
-import type { ChatResult, Message, ToolCall } from "@/lib/llm/types";
+import type { ChatResult, Message, Tool, ToolCall } from "@/lib/llm/types";
 import type { Actor } from "@/lib/roles";
 
 type Tx = Prisma.TransactionClient;
 
 export type StoredMessage = Exclude<Message, { role: "user" }> | UserMessage;
+/** `sentAt` is kept in the words the model saw, not worked out again from a date each time. */
 type UserMessage = { role: "user"; content: string; sentAt: string };
+
+/**
+ * What the model is told before the first message. Saved with the conversation and sent unchanged on
+ * every turn: a provider may refuse to carry on once anything before its own replies has changed,
+ * and a new release, or just a renamed organization, would change it.
+ */
+export type Opening = { system: string; tools: Tool[] };
 
 const MAX_MESSAGES = 200;
 
-export async function startConversation(tx: Tx, actor: Actor) {
+export async function startConversation(tx: Tx, actor: Actor, opening: Opening) {
   const { organizationId, userId } = actor;
-  const { id } = await tx.assistantConversation.create({ data: { organizationId, userId } });
+  const { id } = await tx.assistantConversation.create({
+    data: { organizationId, userId, opening: opening as unknown as Prisma.InputJsonObject },
+  });
   return id;
 }
 
-export async function loadHistory(tx: Tx, actor: Actor, conversationId: string) {
+export async function loadConversation(tx: Tx, actor: Actor, conversationId: string) {
   const conversation = await tx.assistantConversation.findFirst({
     where: { id: conversationId, organizationId: actor.organizationId, userId: actor.userId },
     include: { messages: { orderBy: { seq: "asc" } } },
@@ -27,7 +36,11 @@ export async function loadHistory(tx: Tx, actor: Actor, conversationId: string) 
   if (conversation.messages.length >= MAX_MESSAGES) {
     throw new DomainError("This conversation is full. Start a new one.");
   }
-  return conversation.messages.map((row) => row.content as unknown as StoredMessage);
+  return {
+    // Null for a conversation from before openings were saved.
+    opening: conversation.opening as unknown as Opening | null,
+    history: conversation.messages.map((row) => row.content as unknown as StoredMessage),
+  };
 }
 
 /** `seq` is unique per conversation, so two turns running at once cannot interleave. */
@@ -57,14 +70,10 @@ export async function append(
   });
 }
 
-/** The history as sent to the model. The stamp is derived from stored data, so it never changes. */
 export const toModelMessages = (history: StoredMessage[]): Message[] =>
   history.map((message) =>
     message.role === "user"
-      ? {
-          role: "user",
-          content: `[Sent ${formatDateTime(new Date(message.sentAt))}]\n${message.content}`,
-        }
+      ? { role: "user", content: `[Sent ${message.sentAt}]\n${message.content}` }
       : message,
   );
 

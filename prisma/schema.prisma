@@ -409,6 +409,8 @@ model AssistantConversation {
   id             String   @id @default(cuid())
   organizationId String
   userId         String
+  // The system prompt and tools the model was given at the start.
+  opening        Json?
   // The message whose changes are waiting for the user's yes or no.
   pendingSeq     Int?
   createdAt      DateTime @default(now())

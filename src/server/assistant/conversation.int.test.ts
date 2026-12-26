@@ -65,6 +65,24 @@ describe("assistant conversation", () => {
     expect(second.system).toBe(first.system);
   });
 
+  it("keeps to what it was told at the start, whatever is renamed or reworded since", async () => {
+    const llm = scripted(reply.text("Hello."), reply.text("Still here."));
+    const { id } = await send(llm, "Hi");
+
+    await owner.organization.update({ where: { id: "org_a" }, data: { name: "Renamed" } });
+    const { description } = TOOLS.getMyRequests;
+    TOOLS.getMyRequests.description = "Reworded in a later release.";
+    try {
+      await send(llm, "Are you there?", { conversationId: id });
+    } finally {
+      TOOLS.getMyRequests.description = description;
+    }
+
+    const [first, second] = llm.requests;
+    expect(second.system).toBe(first.system);
+    expect(second.tools).toEqual(first.tools);
+  });
+
   it("answers a tool call left hanging before carrying on", async () => {
     const llm = scripted(reply.tool("getMyRequests", {}, "end"), reply.text("Sorry about that."));
     const { id } = await send(llm, "List");
