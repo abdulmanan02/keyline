@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { parseEnv } from "@/env";
 import { runAction, type ActionState } from "@/lib/action";
 import { getActionContext } from "@/lib/context";
-import { db } from "@/lib/db";
+import { db, prisma } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
+import { rateLimit } from "@/lib/rate-limit";
 import { ALL_ROLES, STAFF_ROLES } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { isOwnUploadKey, MAX_PHOTOS, newUploadKey, uploadRequest } from "@/lib/uploads";
@@ -34,6 +36,13 @@ export async function createUploadAction(file: { contentType: string; size: numb
   const state = await runAction(async () => {
     const actor = await getActionContext(CAN_RAISE);
     const { contentType, size } = uploadRequest.parse(file);
+    const rate = await rateLimit(
+      prisma,
+      "uploadByUser",
+      actor.userId,
+      parseEnv(process.env).AUTH_SECRET,
+    );
+    if (!rate.ok) throw new DomainError("That is a lot of photos. Please try again in an hour");
     const key = newUploadKey(actor);
     upload = { key, url: await getStorage().uploadUrl(key, contentType, size) };
   });

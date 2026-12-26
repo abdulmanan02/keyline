@@ -64,7 +64,7 @@ is a user to check.
   against a real model.
 - [Listing performance](docs/perf.md): a tenant's first page went from 1.6 s to 2 ms on 200,000
   requests.
-- Rate limits on sign-in, webhooks and the assistant, counted in PostgreSQL with keyed hashes.
+- Rate limits on sign-in, uploads, webhooks and the assistant, counted in PostgreSQL with keyed hashes.
 
 ## Running locally
 

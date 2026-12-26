@@ -8,6 +8,8 @@ export const LIMITS = {
   signInByEmail: { limit: 5, seconds: 15 * 60 },
   signInByAddress: { limit: 30, seconds: 15 * 60 },
   webhookByAddress: { limit: 300, seconds: 60 },
+  // Each photo takes up storage whether or not a request is ever sent with it.
+  uploadByUser: { limit: 60, seconds: 60 * 60 },
   // Every assistant message costs money.
   assistantBurst: { limit: 20, seconds: 5 * 60 },
   assistantDaily: { limit: 200, seconds: 24 * 60 * 60 },
