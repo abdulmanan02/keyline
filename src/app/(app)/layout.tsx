@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   return (
     <div className="mx-auto max-w-3xl px-6 py-4">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
-        <nav className="flex items-center gap-4">
+        <nav className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Link href="/" className="font-semibold">
             Keyline
           </Link>
@@ -61,7 +61,8 @@ export default async function AppLayout({ children }: Readonly<{ children: React
           </form>
         </div>
       </header>
-      <main className="py-6">{children}</main>
+      {/* People paste long links and serial numbers. */}
+      <main className="py-6 wrap-anywhere">{children}</main>
     </div>
   );
 }
