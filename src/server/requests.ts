@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { decodeCursor, encodeCursor } from "@/lib/cursor";
 import { DomainError } from "@/lib/errors";
+import { idSchema } from "@/lib/ids";
 import { canTransition, type Via } from "@/lib/request-status";
 import { isStaff, type Actor } from "@/lib/roles";
 import { slaDueDate } from "@/lib/sla";
@@ -253,7 +254,7 @@ export const triageParams = z.object({
   status: z.enum(RequestStatus).optional().catch(undefined),
   priority: z.enum(Priority).optional().catch(undefined),
   category: z.enum(RequestCategory).optional().catch(undefined),
-  propertyId: z.string().min(1).optional().catch(undefined),
+  propertyId: idSchema.optional().catch(undefined),
   cursor: z.string().optional().catch(undefined),
 });
 

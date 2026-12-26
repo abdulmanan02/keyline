@@ -21,6 +21,12 @@ test("people see only what is theirs", async ({ browser, request }) => {
     expect((await partner.goto(url))?.status()).toBe(404);
   });
 
+  await test.step("an id that could not exist is refused politely", async () => {
+    const paths = ["/api/availability?requestId=%00", "/api/attachments/%00"];
+    const replies = await Promise.all(paths.map((path) => tenant.request.get(path)));
+    expect(replies.map((reply) => reply.status())).toEqual([400, 404]);
+  });
+
   await test.step("a tenant cannot open the staff pages", async () => {
     await tenant.goto("/triage");
     await expect(tenant.getByRole("heading", { name: "Triage" })).toHaveCount(0);

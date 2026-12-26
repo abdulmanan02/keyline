@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+import { idSchema } from "./ids";
+
 // A keyset cursor: the sort key of the last row on the previous page.
-const cursorSchema = z.tuple([z.iso.datetime(), z.string().min(1)]);
+const cursorSchema = z.tuple([z.iso.datetime(), idSchema]);
 
 export type Cursor = { createdAt: Date; id: string };
 

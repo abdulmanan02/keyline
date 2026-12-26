@@ -8,7 +8,9 @@ describe("cursor", () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
   });
 
-  it.each([undefined, "", "not-base64-json", Buffer.from('["x",1]').toString("base64url")])(
+  const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const date = "2026-03-01T10:00:00.123Z";
+  it.each([undefined, "", "not-base64-json", encoded(["x", 1]), encoded([date, "a\u0000"])])(
     "treats %o as the first page",
     (value) => {
       expect(decodeCursor(value)).toBeNull();
