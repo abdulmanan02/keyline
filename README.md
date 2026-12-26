@@ -5,7 +5,7 @@ service partners quote and do the work, and the manager approves and pays. One i
 many organizations, and each sees only its own data.
 
 Built with Next.js, TypeScript, PostgreSQL row level security, Prisma, Auth.js, Stripe (test mode)
-and Claude. There is no hosted demo yet; [docs/deploy.md](docs/deploy.md) covers putting one up.
+and the Claude API, which powers the in-app assistant. There is no hosted demo yet; [docs/deploy.md](docs/deploy.md) covers putting one up.
 
 | Requests                                      | A request, from quote to invoice        | The assistant asks first                             |
 | --------------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
