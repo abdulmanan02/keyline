@@ -11,7 +11,7 @@ export default async function setup() {
 
   run("pnpm db:deploy");
   const owner = new PrismaClient({ datasourceUrl: env.DIRECT_DATABASE_URL });
-  await owner.$executeRaw`TRUNCATE "Organization", "User", "VerificationToken", "WebhookEvent", "Job" CASCADE`;
+  await owner.$executeRaw`TRUNCATE "Organization", "User", "VerificationToken", "WebhookEvent", "Job", "RateLimit" CASCADE`;
   await owner.$disconnect();
   run("pnpm db:seed");
   run("pnpm storage:setup");

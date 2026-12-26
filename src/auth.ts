@@ -1,4 +1,5 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import { headers } from "next/headers";
 import NextAuth from "next-auth";
 import type { Provider } from "next-auth/providers";
 import GitHub from "next-auth/providers/github";
@@ -7,6 +8,7 @@ import Nodemailer from "next-auth/providers/nodemailer";
 import { parseEnv } from "@/env";
 import { db, prisma } from "@/lib/db";
 import { pickActiveMembership } from "@/lib/membership";
+import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const env = parseEnv(process.env);
 
@@ -26,6 +28,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/signin" },
   providers,
   callbacks: {
+    // Runs before a sign-in link is sent, whether it was asked for by the form or the API.
+    async signIn({ user, email }) {
+      if (!email?.verificationRequest) return true;
+      const address = user.email?.toLowerCase() ?? "";
+      const from = clientAddress(await headers());
+      const byAddress = await rateLimit(prisma, "signInByAddress", from, env.AUTH_SECRET);
+      const byEmail =
+        byAddress.ok && (await rateLimit(prisma, "signInByEmail", address, env.AUTH_SECRET));
+      return byEmail && byEmail.ok ? true : "/signin?error=TooManyRequests";
+    },
     async session({ session, user }) {
       const rows = await db.$withRls({ userId: user.id }, (tx) =>
         tx.membership.findMany({

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
 import { guardErrorResponse, requireRole } from "@/lib/guards";
 import { assistantMode, createAnthropic } from "@/lib/llm";
+import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { ALL_ROLES, type Actor } from "@/lib/roles";
 import { withLogging } from "@/lib/route";
 import {
@@ -46,6 +47,11 @@ export const POST = withLogging("assistant", async (request: Request, _: unknown
     actor = await requireRole(session?.activeMembership?.organizationId ?? "", ALL_ROLES);
   } catch (error) {
     return guardErrorResponse(error);
+  }
+
+  for (const limit of ["assistantBurst", "assistantDaily"] as const) {
+    const rate = await rateLimit(db, limit, actor.userId, env.AUTH_SECRET);
+    if (!rate.ok) return tooManyRequests(rate.retryAfter);
   }
 
   const parsed = body.safeParse(await request.json().catch(() => null));

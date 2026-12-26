@@ -107,3 +107,9 @@ only. An inbound message finds its sender with this role, then raises the reques
 under the tenant's own policies.
 
 The application role can only add to the job queue; it cannot read or change it.
+
+## Rate limit counters
+
+`RateLimit` has row level security on, no policies and no grants, so neither application role can
+read or reset a counter. Both may call `rate_limit_hit`, which counts one attempt and returns the
+total. Keys are keyed hashes: no email or IP address is stored.

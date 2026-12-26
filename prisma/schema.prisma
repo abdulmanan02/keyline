@@ -465,3 +465,14 @@ model AssistantToolCall {
   @@index([organizationId, createdAt])
   @@index([conversationId])
 }
+
+// Counters for rate limiting. Only the rate_limit_hit function reads or writes them.
+model RateLimit {
+  // A keyed hash, so no email address or IP address is stored.
+  key         String
+  windowStart DateTime
+  hits        Int      @default(1)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}

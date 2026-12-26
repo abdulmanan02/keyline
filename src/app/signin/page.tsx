@@ -15,10 +15,21 @@ async function signInWithGitHub() {
   await signIn("github", { redirectTo: "/" });
 }
 
-export default function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+
   return (
     <main className="mx-auto max-w-sm p-8">
       <h1 className="text-2xl font-semibold">Sign in to Keyline</h1>
+      {error === "TooManyRequests" && (
+        <p role="alert" className="mt-4 text-sm text-red-700">
+          Too many sign-in attempts. Please wait a few minutes and try again.
+        </p>
+      )}
       <form action={signInWithEmail} className="mt-6 flex flex-col gap-3">
         <label htmlFor="email" className="text-sm font-medium">
           Email
