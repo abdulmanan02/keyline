@@ -19,6 +19,7 @@
     "db:role": "node --env-file-if-exists=.env --import tsx scripts/setup-app-role.ts",
     "db:seed": "prisma db seed",
     "e2e": "playwright test",
+    "e2e:smoke": "playwright test --config playwright.smoke.config.ts",
     "eval": "vitest run --config vitest.eval.config.ts",
     "message": "node --env-file-if-exists=.env --import tsx scripts/send-message.ts",
     "db:reset": "prisma migrate reset --force",
