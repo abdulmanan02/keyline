@@ -116,6 +116,7 @@ secret scan.
 - Photos that are uploaded but never attached to a request are not cleaned up.
 - On Vercel's free plan cron runs daily, so a failed email may wait until then to be retried.
 - Payments are test mode only; live Stripe keys are refused.
+- Cancelling a request voids an unpaid invoice. One already paid has to be refunded in Stripe.
 - The inbound message endpoint stands in for a WhatsApp integration; it is not one.
 
 ## Decision records
