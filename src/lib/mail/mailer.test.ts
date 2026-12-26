@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createResendMailer } from "./mailer";
+import { createMailer, createResendMailer } from "./mailer";
+import type { Env } from "../../env";
 
 const email = {
   to: "someone@example.test",
@@ -41,5 +42,26 @@ describe("createResendMailer", () => {
     await expect(createResendMailer("re_test", "nope").send(email, "key-2")).rejects.toThrow(
       "Invalid from address",
     );
+  });
+});
+
+describe("createMailer", () => {
+  const env = { RESEND_API_KEY: "re_test", EMAIL_FROM: "Keyline <no-reply@keyline.example>" };
+  const send = (APP_URL: string, to: string) =>
+    createMailer({ ...env, APP_URL } as Env).send({ ...email, to }, "key");
+
+  it("sends nothing to the demo accounts once deployed, as nobody could receive it", async () => {
+    const fetch = stubResend(200, { id: "email_1" });
+    await send("https://keyline.example.com", "owner@acme.test");
+    expect(fetch).not.toHaveBeenCalled();
+
+    await send("https://keyline.example.com", "someone@gmail.com");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends to any address on a developer's machine", async () => {
+    const fetch = stubResend(200, { id: "email_1" });
+    await send("http://localhost:3000", "owner@acme.test");
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
