@@ -23,5 +23,6 @@ export function e2eEnv() {
     STRIPE_SECRET_KEY: "",
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "",
     RESEND_API_KEY: "",
+    NEXT_PUBLIC_SENTRY_DSN: "",
   };
 }

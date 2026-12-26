@@ -38,6 +38,8 @@ const envSchema = z
       z.enum(["anthropic", "demo"]).optional(),
     ),
     ASSISTANT_MODEL: optionalString,
+    // Optional: without it, nothing is sent to Sentry.
+    NEXT_PUBLIC_SENTRY_DSN: z.preprocess(emptyToUndefined, z.url().optional()),
     // Test mode only: live keys are rejected on purpose. Leave empty to simulate payments locally.
     STRIPE_SECRET_KEY: optionalString.refine(
       (key) => !key || key.startsWith("sk_test_"),

@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 import { raiseRequest, signIn } from "./support";
 
 test("people see only what is theirs", async ({ browser, request }) => {
+  const health = await request.get("/api/health");
+  expect(await health.json()).toEqual({ status: "ok", checks: { database: "ok" } });
+  expect(health.headers()["x-request-id"]).toBeTruthy();
+
   const tenant = await signIn(browser, "tenant@acme.test");
   const url = await raiseRequest(tenant, "Damp in the hall");
 
