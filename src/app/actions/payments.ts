@@ -23,6 +23,7 @@ export async function startPaymentAction(_: ActionState, formData: FormData) {
     const actor = await getActionContext(STAFF_ROLES);
     const { invoiceId, requestId } = invoiceInput.parse(Object.fromEntries(formData));
     const gateway = createPaymentGateway(parseEnv(process.env));
+    if (!gateway) throw new DomainError("Online payment is not set up");
     await ensurePaymentIntent((run) => db.$withRls(actor, run), actor, gateway, invoiceId);
     revalidatePath(`/requests/${requestId}`);
   });
@@ -36,7 +37,7 @@ export async function simulatePaymentAction(_: ActionState, formData: FormData) 
     const actor = await getActionContext(STAFF_ROLES);
     const { invoiceId, requestId, outcome } = simulateInput.parse(Object.fromEntries(formData));
     const env = parseEnv(process.env);
-    if (createPaymentGateway(env).mode !== "simulated") {
+    if (createPaymentGateway(env)?.mode !== "simulated") {
       throw new DomainError("Simulation is off while Stripe keys are set");
     }
 

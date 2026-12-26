@@ -38,11 +38,12 @@ export async function decideQuoteAction(_: ActionState, formData: FormData) {
  * problem is only logged: the invoice then offers "Pay invoice", which tries again.
  */
 async function startPayment(actor: Actor, quoteId: string) {
+  const gateway = createPaymentGateway(parseEnv(process.env));
+  if (!gateway) return;
   try {
     const invoice = await db.$withRls(actor, (tx) =>
       tx.invoice.findUniqueOrThrow({ where: { quoteId } }),
     );
-    const gateway = createPaymentGateway(parseEnv(process.env));
     await ensurePaymentIntent((run) => db.$withRls(actor, run), actor, gateway, invoice.id);
   } catch (error) {
     logger.error({ err: error, quoteId }, "could not create a payment intent");

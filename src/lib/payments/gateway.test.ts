@@ -8,14 +8,12 @@ const env = { APP_URL: "http://localhost:3000" } as Env;
 
 describe("createPaymentGateway", () => {
   it("simulates payments only when developing locally without a key", () => {
-    expect(createPaymentGateway(env).mode).toBe("simulated");
-    expect(() => createPaymentGateway({ ...env, APP_URL: "https://keyline.example" })).toThrow(
-      "not configured",
-    );
+    expect(createPaymentGateway(env)?.mode).toBe("simulated");
+    expect(createPaymentGateway({ ...env, APP_URL: "https://keyline.example" })).toBeNull();
   });
 
   it("uses Stripe when a test key is set", () => {
-    expect(createPaymentGateway({ ...env, STRIPE_SECRET_KEY: "sk_test_x" }).mode).toBe("stripe");
+    expect(createPaymentGateway({ ...env, STRIPE_SECRET_KEY: "sk_test_x" })?.mode).toBe("stripe");
   });
 });
 

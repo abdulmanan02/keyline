@@ -1,7 +1,6 @@
 import Stripe from "stripe";
 
 import { isLocal, type Env } from "../../env";
-import { DomainError } from "../errors";
 
 export type PaymentIntentInput = {
   invoiceId: string;
@@ -46,11 +45,8 @@ export const simulatedGateway: PaymentGateway = {
   clientSecret: async () => null,
 };
 
-export function createPaymentGateway(env: Env): PaymentGateway {
+/** Null when there is no way to take a payment: a deployed site must never pretend to. */
+export function createPaymentGateway(env: Env): PaymentGateway | null {
   if (env.STRIPE_SECRET_KEY) return createStripeGateway(new Stripe(env.STRIPE_SECRET_KEY));
-  // Never pretend to take money on a deployed site.
-  if (!isLocal(env.APP_URL)) {
-    throw new DomainError("Payments are not configured");
-  }
-  return simulatedGateway;
+  return isLocal(env.APP_URL) ? simulatedGateway : null;
 }
