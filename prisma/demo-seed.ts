@@ -93,7 +93,14 @@ async function seedRequest({ key, pence, paid, status, ...fields }: Demo) {
           { actorId: tenantId, type: "STATUS_CHANGE", toStatus: "NEW" },
           ...(status === "NEW"
             ? []
-            : [{ actorId: managerId, type: "STATUS_CHANGE" as const, toStatus: status }]),
+            : [
+                {
+                  actorId: managerId,
+                  type: "STATUS_CHANGE" as const,
+                  fromStatus: "NEW" as const,
+                  toStatus: status,
+                },
+              ]),
         ],
       },
     },

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:fresh": "node scripts/copy-env.mjs && pnpm db:deploy && pnpm db:seed:demo && pnpm storage:setup && pnpm dev",
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
