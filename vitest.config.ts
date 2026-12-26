@@ -20,8 +20,9 @@ export default defineConfig({
           include: ["src/**/*.int.test.ts", "evals/**/*.int.test.ts"],
           globalSetup: ["./test/global-setup.ts"],
           // The files share one database, so run them one after another.
-          pool: "forks",
-          poolOptions: { forks: { singleFork: true } },
+          fileParallelism: false,
+          // Its own group, because the unit tests do run in parallel.
+          sequence: { groupOrder: 1 },
         },
       },
     ],

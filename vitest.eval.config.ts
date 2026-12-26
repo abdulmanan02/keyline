@@ -12,8 +12,7 @@ export default defineConfig({
   test: {
     include: ["evals/**/*.eval.ts"],
     globalSetup: ["./test/global-setup.ts"],
-    pool: "forks",
-    poolOptions: { forks: { singleFork: true } },
+    fileParallelism: false,
     testTimeout: 120_000,
   },
 });
