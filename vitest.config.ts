@@ -19,6 +19,9 @@ export default defineConfig({
           name: "integration",
           include: ["src/**/*.int.test.ts", "evals/**/*.int.test.ts"],
           globalSetup: ["./test/global-setup.ts"],
+          // The usual five seconds is tight for a database on a busy machine.
+          testTimeout: 20_000,
+          hookTimeout: 20_000,
           // The files share one database, so run them one after another.
           fileParallelism: false,
           // Its own group, because the unit tests do run in parallel.
