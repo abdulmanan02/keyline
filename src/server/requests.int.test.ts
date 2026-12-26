@@ -1,6 +1,7 @@
 import type { RequestStatus } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { submitQuote } from "./quotes";
 import {
   addComment,
   assignPartner,
@@ -123,6 +124,39 @@ describe("transitionRequest", () => {
       asActor(actor, (tx) => assignPartner(tx, actor, { requestId: "request_2", partnerId }));
     await expect(assign(manager, "tenant_1")).rejects.toThrow("not a partner");
     await expect(assign(tenant, "partner_1")).rejects.toThrow("Only managers");
+  });
+});
+
+describe("assignPartner", () => {
+  it("cannot swap the partner while their quote is going in", async () => {
+    await owner.quote.deleteMany({ where: { requestId: "request_1" } });
+    await owner.maintenanceRequest.update({
+      where: { id: "request_1" },
+      data: { status: "TRIAGED", partnerId: "partner_1" },
+    });
+    const quoted = Promise.withResolvers<void>();
+    const commit = Promise.withResolvers<void>();
+    const quoting = asActor(partner, async (tx) => {
+      await submitQuote(tx, partner, { requestId: "request_1", amount: 5_000 });
+      quoted.resolve();
+      await commit.promise;
+    });
+    await quoted.promise;
+
+    const swap = expect(
+      asActor(manager, (tx) =>
+        assignPartner(tx, manager, { requestId: "request_1", partnerId: "partner_2" }),
+      ),
+    ).rejects.toThrow("cannot be changed");
+    // Time for the swap to reach the row, which the quote has locked.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    commit.resolve();
+    await quoting;
+    await swap;
+
+    await expect(
+      owner.maintenanceRequest.findUnique({ where: { id: "request_1" } }),
+    ).resolves.toMatchObject({ status: "QUOTED", partnerId: "partner_1" });
   });
 });
 

@@ -223,14 +223,16 @@ export async function assignPartner(
 ) {
   if (!isStaff(actor.role)) throw new DomainError("Only managers can assign a partner");
   const request = await findRequest(tx, actor, requestId);
-  if (request.status !== "NEW" && request.status !== "TRIAGED") {
-    throw new DomainError("The partner cannot be changed once a quote is in");
-  }
   const partners = await listPartners(tx, actor);
   const partner = partners.find((p) => p.userId === partnerId);
   if (!partner) throw new DomainError("That person is not a partner here");
 
-  await tx.maintenanceRequest.update({ where: { id: requestId }, data: { partnerId } });
+  // Checked as part of the update, in case a quote is going in at this moment.
+  const { count } = await tx.maintenanceRequest.updateMany({
+    where: { id: requestId, status: { in: ["NEW", "TRIAGED"] } },
+    data: { partnerId },
+  });
+  if (count === 0) throw new DomainError("The partner cannot be changed once a quote is in");
   await audit(tx, actor, {
     action: "request.partner_assigned",
     entityType: "request",
