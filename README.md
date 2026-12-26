@@ -37,8 +37,10 @@ There is no separate worker process. Jobs are rows in PostgreSQL, claimed with
 
 Every request is checked twice.
 
-1. **In the application.** [`requireRole`](src/lib/guards.ts) runs before any server action or route
-   handler touches data, and reads the role from the database, so a change applies at once.
+1. **In the application.** Pages, server actions and route handlers check the caller's role before
+   touching an organization's data ([`requireRole`](src/lib/guards.ts) and
+   [page helpers](src/lib/context.ts)). The role is read from the database on each request, so a
+   change applies at once.
 2. **In PostgreSQL.** The app connects as a role that owns no tables and cannot bypass policies.
    Each transaction carries the user and organization ids, and
    [row level security](docs/rls.md) decides which rows exist for them.
