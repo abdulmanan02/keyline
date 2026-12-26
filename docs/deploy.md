@@ -73,6 +73,9 @@ deployment. If previews require a Vercel login, create a "Protection Bypass for 
 in the project and add it to GitHub as `VERCEL_AUTOMATION_BYPASS_SECRET`. The test for the database
 needs the Preview environment to have its own database, or a shared demo one.
 
+If the repository is public, leave Git Fork Protection on (Project Settings, Security; it is on by
+default). Without it, a stranger's pull request would be built with your environment variables.
+
 ## Demo site
 
 `DEMO_LOGINS=true` adds buttons that sign in as the seeded owner, manager, tenant or partner with no
