@@ -5,6 +5,7 @@ import { db as appDb } from "@/lib/db";
 import { getWorkerDb } from "@/lib/db-worker";
 import { logger } from "@/lib/logger";
 import { createMailer } from "@/lib/mail/mailer";
+import { report } from "@/lib/sentry";
 import { createJobHandlers } from "@/server/jobs/handlers";
 import { runDueJobs } from "@/server/jobs/queue";
 
@@ -30,6 +31,7 @@ export function runJobsSoon() {
       await runJobs();
     } catch (error) {
       logger.error({ err: error }, "job run failed");
+      await report(error, { route: "jobs" });
     }
   });
 }

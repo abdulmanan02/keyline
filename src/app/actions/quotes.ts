@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { createPaymentGateway } from "@/lib/payments/gateway";
 import { STAFF_ROLES, type Actor } from "@/lib/roles";
+import { report } from "@/lib/sentry";
 import { runJobsSoon } from "@/server/jobs/run";
 import { ensurePaymentIntent } from "@/server/payments";
 import { decideQuote, decisionInput, quoteInput, submitQuote } from "@/server/quotes";
@@ -35,7 +36,7 @@ export async function decideQuoteAction(_: ActionState, formData: FormData) {
 
 /**
  * Create the PaymentIntent straight after approval. The approval is already saved, so a gateway
- * problem is only logged: the invoice then offers "Pay invoice", which tries again.
+ * problem does not undo it: the invoice then offers "Pay invoice", which tries again.
  */
 async function startPayment(actor: Actor, quoteId: string) {
   const gateway = createPaymentGateway(parseEnv(process.env));
@@ -47,5 +48,6 @@ async function startPayment(actor: Actor, quoteId: string) {
     await ensurePaymentIntent((run) => db.$withRls(actor, run), actor, gateway, invoice.id);
   } catch (error) {
     logger.error({ err: error, quoteId }, "could not create a payment intent");
+    await report(error, { route: "payments" });
   }
 }

@@ -1,4 +1,4 @@
-import type { BrowserOptions } from "@sentry/nextjs";
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * Errors only, and nothing about people: requests here carry addresses, descriptions of homes and
@@ -21,4 +21,13 @@ export const sentryOptions = {
     stackFrameVariables: false,
     frameContextLines: 5,
   },
-} satisfies BrowserOptions;
+} satisfies Sentry.BrowserOptions;
+
+/**
+ * Report an error and wait, briefly, for it to go: a serverless function may be stopped as soon as
+ * it has replied. Does nothing without a DSN.
+ */
+export async function report(error: unknown, tags: Record<string, string | null>) {
+  Sentry.captureException(error, { tags });
+  await Sentry.flush(2000);
+}

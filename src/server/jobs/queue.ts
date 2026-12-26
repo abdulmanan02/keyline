@@ -1,7 +1,7 @@
 import type { Job, Prisma, PrismaClient } from "@prisma/client";
-import * as Sentry from "@sentry/nextjs";
 
 import { logger } from "@/lib/logger";
+import { report } from "@/lib/sentry";
 
 type Tx = Prisma.TransactionClient;
 
@@ -79,7 +79,7 @@ async function runJob(db: PrismaClient, handlers: JobHandlers, job: Job, clock: 
       exhausted ? "job gave up" : "job failed, will retry",
     );
     // Retries are expected now and then; giving up needs a person.
-    if (exhausted) Sentry.captureException(error, { tags: { jobType: job.type } });
+    if (exhausted) await report(error, { jobType: job.type });
     await db.job.update({
       where: { id: job.id },
       data: {

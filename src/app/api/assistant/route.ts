@@ -9,6 +9,7 @@ import { assistantMode, createAnthropic } from "@/lib/llm";
 import { rateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { ALL_ROLES, type Actor } from "@/lib/roles";
 import { withLogging } from "@/lib/route";
+import { report } from "@/lib/sentry";
 import {
   decide,
   sendMessage,
@@ -88,7 +89,10 @@ export const POST = withLogging("assistant", async (request: Request, _: unknown
           });
         }
       } catch (error) {
-        if (!(error instanceof DomainError)) log.error({ err: error }, "assistant turn failed");
+        if (!(error instanceof DomainError)) {
+          log.error({ err: error }, "assistant turn failed");
+          await report(error, { route: "assistant" });
+        }
         const message =
           error instanceof DomainError ? error.message : "Something went wrong. Please try again.";
         emit({ type: "error", message });

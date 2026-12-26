@@ -1,8 +1,8 @@
-import * as Sentry from "@sentry/nextjs";
 import type { Logger } from "pino";
 
 import { requestLogger } from "@/lib/logger";
 import { REQUEST_ID_HEADER } from "@/lib/request-id";
+import { report } from "@/lib/sentry";
 
 /**
  * Wrap a route handler: one log line per request, and an unexpected error becomes a logged 500 that
@@ -22,9 +22,7 @@ export function withLogging<Context>(
       return response;
     } catch (error) {
       log.error({ ...done(500), err: error }, "request failed");
-      Sentry.captureException(error, {
-        tags: { route, requestId: request.headers.get(REQUEST_ID_HEADER) },
-      });
+      await report(error, { route, requestId: request.headers.get(REQUEST_ID_HEADER) });
       return Response.json({ error: "Something went wrong" }, { status: 500 });
     }
   };
