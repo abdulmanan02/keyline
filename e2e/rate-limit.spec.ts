@@ -15,3 +15,10 @@ test("asking for too many sign-in links is refused", async ({ page }) => {
   await ask();
   await expect(page.getByRole("alert").filter({ hasText: "Too many" })).toBeVisible();
 });
+
+test("a failed sign-in says so", async ({ page }) => {
+  await page.goto("/signin?error=OAuthAccountNotLinked");
+  await expect(page.getByRole("alert").filter({ hasText: "already an account" })).toBeVisible();
+  await page.goto("/signin?error=SomethingNew");
+  await expect(page.getByRole("alert").filter({ hasText: "did not work" })).toBeVisible();
+});

@@ -18,6 +18,18 @@ async function signInWithGitHub() {
   await signIn("github", { redirectTo: "/" });
 }
 
+/** Why Auth.js, or our own rate limit, sent someone back here. */
+function explain(error: string) {
+  switch (error) {
+    case "TooManyRequests":
+      return "Too many sign-in attempts. Please wait a few minutes and try again.";
+    case "OAuthAccountNotLinked":
+      return "There is already an account with that email. Use the sign-in link below instead.";
+    default:
+      return "Sign-in did not work. Please try again.";
+  }
+}
+
 export default async function SignInPage({
   searchParams,
 }: {
@@ -29,9 +41,9 @@ export default async function SignInPage({
   return (
     <main className="mx-auto max-w-sm p-8">
       <h1 className="text-2xl font-semibold">Sign in to Keyline</h1>
-      {error === "TooManyRequests" && (
+      {error && (
         <p role="alert" className="mt-4 text-sm text-red-700">
-          Too many sign-in attempts. Please wait a few minutes and try again.
+          {explain(error)}
         </p>
       )}
       <form action={signInWithEmail} className="mt-6 flex flex-col gap-3">
