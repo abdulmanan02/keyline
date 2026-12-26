@@ -23,6 +23,9 @@ const envSchema = z
     EMAIL_SERVER_HOST: z.string().min(1),
     EMAIL_SERVER_PORT: z.coerce.number().int().positive(),
     EMAIL_FROM: z.string().min(1),
+    // A hosted mail server needs these; the local mail catcher does not.
+    EMAIL_SERVER_USER: optionalString,
+    EMAIL_SERVER_PASSWORD: optionalString,
     S3_ENDPOINT: z.url(),
     S3_REGION: z.string().min(1),
     S3_BUCKET: z.string().min(3),
@@ -63,6 +66,10 @@ const envSchema = z
       isLocal(env.APP_URL) || env.INBOUND_WEBHOOK_SECRET !== "local-inbound-secret-change-me",
     { message: "Use a real inbound secret outside localhost", path: ["INBOUND_WEBHOOK_SECRET"] },
   )
+  .refine((env) => Boolean(env.EMAIL_SERVER_USER) === Boolean(env.EMAIL_SERVER_PASSWORD), {
+    message: "Set both EMAIL_SERVER_USER and EMAIL_SERVER_PASSWORD, or neither",
+    path: ["EMAIL_SERVER_PASSWORD"],
+  })
   .refine((env) => Boolean(env.AUTH_GITHUB_ID) === Boolean(env.AUTH_GITHUB_SECRET), {
     message: "Set both AUTH_GITHUB_ID and AUTH_GITHUB_SECRET, or neither",
     path: ["AUTH_GITHUB_SECRET"],

@@ -1,6 +1,7 @@
 import { createTransport } from "nodemailer";
 import { Resend } from "resend";
 
+import { smtpOptions } from "./smtp";
 import type { Env } from "../../env";
 
 export type Attachment = { filename: string; contentType: string; content: string };
@@ -16,8 +17,8 @@ export type Email = {
 /** `key` identifies the message, so a provider that supports it will not send it twice. */
 export type Mailer = { send(email: Email, key: string): Promise<void> };
 
-export function createSmtpMailer(host: string, port: number, from: string): Mailer {
-  const transport = createTransport({ host, port });
+export function createSmtpMailer(options: ReturnType<typeof smtpOptions>, from: string): Mailer {
+  const transport = createTransport(options);
   return {
     async send(email) {
       await transport.sendMail({ from, ...email });
@@ -47,5 +48,5 @@ export function createResendMailer(apiKey: string, from: string): Mailer {
 export function createMailer(env: Env): Mailer {
   return env.RESEND_API_KEY
     ? createResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM)
-    : createSmtpMailer(env.EMAIL_SERVER_HOST, env.EMAIL_SERVER_PORT, env.EMAIL_FROM);
+    : createSmtpMailer(smtpOptions(env), env.EMAIL_FROM);
 }

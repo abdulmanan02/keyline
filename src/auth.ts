@@ -7,6 +7,7 @@ import Nodemailer from "next-auth/providers/nodemailer";
 
 import { parseEnv } from "@/env";
 import { db, prisma } from "@/lib/db";
+import { smtpOptions } from "@/lib/mail/smtp";
 import { pickActiveMembership } from "@/lib/membership";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
@@ -16,7 +17,7 @@ export const githubEnabled = Boolean(env.AUTH_GITHUB_ID);
 
 const providers: Provider[] = [
   Nodemailer({
-    server: { host: env.EMAIL_SERVER_HOST, port: env.EMAIL_SERVER_PORT },
+    server: smtpOptions(env),
     from: env.EMAIL_FROM,
   }),
 ];
