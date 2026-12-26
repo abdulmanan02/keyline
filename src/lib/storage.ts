@@ -7,11 +7,11 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-import { parseEnv, type Env } from "../env";
+import { parseEnv, type StorageEnv } from "../env";
 import { DomainError } from "./errors";
 import { MAX_PHOTO_BYTES, sniffImageType, type PhotoType } from "./uploads";
 
-export function createS3Client(env: Env) {
+export function createS3Client(env: StorageEnv) {
   return new S3Client({
     endpoint: env.S3_ENDPOINT,
     region: env.S3_REGION,
@@ -23,7 +23,7 @@ export function createS3Client(env: Env) {
   });
 }
 
-export function createStorage(env: Env) {
+export function createStorage(env: StorageEnv) {
   const client = createS3Client(env);
   const Bucket = env.S3_BUCKET;
 

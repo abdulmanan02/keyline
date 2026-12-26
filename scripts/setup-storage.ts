@@ -1,11 +1,11 @@
 import { CreateBucketCommand, PutBucketCorsCommand } from "@aws-sdk/client-s3";
 
-import { parseEnv } from "../src/env";
+import { parseStorageEnv } from "../src/env";
 import { createS3Client } from "../src/lib/storage";
 
 // Creates the photo bucket and lets the browser upload to it from the app's origin.
 async function main() {
-  const env = parseEnv(process.env);
+  const env = parseStorageEnv(process.env);
   const client = createS3Client(env);
   const Bucket = env.S3_BUCKET;
 

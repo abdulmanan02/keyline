@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { parseEnv as readEnvFile } from "node:util";
+
 import { describe, expect, it } from "vitest";
 
-import { parseEnv } from "./env";
+import { parseEnv, parseStorageEnv } from "./env";
 
 const valid = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
@@ -44,6 +47,37 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...preview, ...secrets, VERCEL_ENV: "production" })).toThrow(/APP_URL/);
   });
 
+  it("accepts .env.example on localhost, and none of its secrets anywhere else", () => {
+    const example = readEnvFile(readFileSync(".env.example", "utf8"));
+    expect(() => parseEnv(example)).not.toThrow();
+
+    const secrets = Object.keys(example).filter(
+      (name) => ["AUTH_SECRET", "CRON_SECRET"].includes(name) || name.endsWith("_WEBHOOK_SECRET"),
+    );
+    expect(secrets).toHaveLength(4);
+    for (const name of secrets) {
+      const deployed = { ...valid, APP_URL: "https://keyline.example" };
+      const real = Object.fromEntries(secrets.map((s) => [s, `${"r".repeat(40)}`]));
+      expect(() => parseEnv({ ...deployed, ...real })).not.toThrow();
+      expect(() => parseEnv({ ...deployed, ...real, [name]: example[name] })).toThrow(name);
+    }
+  });
+
+  it("needs only the storage settings to set storage up", () => {
+    const { APP_URL, S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } =
+      valid;
+    const storage = {
+      APP_URL,
+      S3_ENDPOINT,
+      S3_REGION,
+      S3_BUCKET,
+      S3_ACCESS_KEY_ID,
+      S3_SECRET_ACCESS_KEY,
+    };
+    expect(parseStorageEnv(storage)).toEqual(storage);
+    expect(() => parseStorageEnv({ ...storage, S3_BUCKET: "" })).toThrow(/S3_BUCKET/);
+  });
+
   it("leaves demo sign-in off unless asked", () => {
     expect(parseEnv(valid).DEMO_LOGINS).toBe(false);
     expect(parseEnv({ ...valid, DEMO_LOGINS: "true" }).DEMO_LOGINS).toBe(true);
@@ -58,12 +92,6 @@ describe("parseEnv", () => {
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x",
       }),
     ).toThrow(/test keys/);
-  });
-
-  it("refuses the development webhook secret on a public address", () => {
-    expect(() => parseEnv({ ...valid, APP_URL: "https://keyline.example" })).toThrow(
-      /webhook secret/,
-    );
   });
 
   it("rejects half-configured GitHub sign-in", () => {
