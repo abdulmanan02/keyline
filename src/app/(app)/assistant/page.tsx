@@ -66,7 +66,8 @@ export default async function AssistantPage({ searchParams }: Props) {
             </p>
           )}
           <Chat
-            key={conversation?.id ?? "new"}
+            // A key of its own each time, so that asking for a new conversation clears the last one.
+            key={conversation?.id ?? crypto.randomUUID()}
             conversationId={conversation?.id}
             initial={lines}
             initialPending={pending}

@@ -34,6 +34,15 @@ export async function signIn(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
+/** The quick way in, for tests about something else. The seeded Acme accounts only. */
+export async function demoSignIn(browser: Browser, role: "manager" | "tenant" | "partner") {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/signin");
+  await page.getByRole("button", { name: `Sign in as ${role}` }).click();
+  await expect(page.getByText(`Signed in as ${role}@acme.test`)).toBeVisible();
+  return page;
+}
+
 export const see = (page: Page, text: string | RegExp) =>
   expect(page.getByText(text).first()).toBeVisible();
 

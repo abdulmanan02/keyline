@@ -30,6 +30,8 @@ async function* readEvents(response: Response) {
   }
 }
 
+const LOST = "The connection was lost. Please try again.";
+
 type Props = { conversationId?: string; initial: Line[]; initialPending: Pending | null };
 
 export function Chat(props: Props) {
@@ -39,11 +41,11 @@ export function Chat(props: Props) {
   const [pending, setPending] = useState(props.initialPending);
   const busy = status !== null;
 
-  /** Add text to the assistant line being written, starting one if needed. */
-  const write = (delta: string) =>
+  /** Add text to the assistant line being written, or start another. */
+  const write = (delta: string, newLine: boolean) =>
     setLines((current) => {
       const last = current.at(-1);
-      return last?.from === "assistant"
+      return last?.from === "assistant" && !newLine
         ? [...current.slice(0, -1), { from: "assistant", text: last.text + delta }]
         : [...current, { from: "assistant", text: delta }];
     });
@@ -51,6 +53,9 @@ export function Chat(props: Props) {
 
   async function post(payload: object) {
     setStatus("Thinking…");
+    // The assistant may say something, use a tool and then say something else: two lines.
+    let newLine = true;
+    let finished = false;
     try {
       const response = await fetch("/api/assistant", {
         method: "POST",
@@ -62,14 +67,26 @@ export function Chat(props: Props) {
         return note(error ?? "Something went wrong");
       }
       for await (const event of readEvents(response)) {
-        if (event.type === "conversation") setConversationId(event.id);
-        if (event.type === "text") write(event.delta);
-        if (event.type === "tool") setStatus(WORKING[event.name] ?? "Working…");
+        if (event.type === "conversation") {
+          setConversationId(event.id);
+          // Reloading now comes back to this conversation, not to another new one.
+          window.history.replaceState(null, "", "/assistant");
+        }
+        if (event.type === "text") {
+          write(event.delta, newLine);
+          newLine = false;
+        }
+        if (event.type === "tool") {
+          newLine = true;
+          setStatus(WORKING[event.name] ?? "Working…");
+        }
         if (event.type === "confirm") setPending({ seq: event.seq, actions: event.actions });
         if (event.type === "error") note(event.message);
+        if (event.type === "done") finished = true;
       }
+      if (!finished) note(LOST);
     } catch {
-      note("The connection was lost. Please try again.");
+      note(LOST);
     } finally {
       setStatus(null);
     }
@@ -115,8 +132,8 @@ export function Chat(props: Props) {
         <section aria-label="Please confirm" className={`mt-4 ${styles.card}`}>
           <h2 className="font-semibold">Please confirm</h2>
           <ul className="my-2 list-disc pl-5">
-            {pending.actions.map((action) => (
-              <li key={action}>{action}</li>
+            {pending.actions.map((action, index) => (
+              <li key={index}>{action}</li>
             ))}
           </ul>
           <div className="flex gap-2">
