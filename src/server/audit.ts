@@ -4,7 +4,7 @@ import type { Actor } from "@/lib/roles";
 
 type Entry = {
   action: string;
-  entityType: "property" | "unit" | "request" | "quote" | "payment" | "visit";
+  entityType: "property" | "unit" | "request" | "quote" | "invoice" | "payment" | "visit";
   entityId: string;
   before?: Prisma.InputJsonObject;
   after?: Prisma.InputJsonObject;

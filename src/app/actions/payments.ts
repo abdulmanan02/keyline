@@ -48,6 +48,7 @@ export async function simulatePaymentAction(_: ActionState, formData: FormData) 
       }),
     );
     if (!payment) throw new DomainError("Start the payment first");
+    if (payment.invoice.status !== "OPEN") throw new DomainError("This invoice is not open");
 
     const secret = env.STRIPE_WEBHOOK_SECRET;
     const { payload, signature } = buildSimulatedEvent(

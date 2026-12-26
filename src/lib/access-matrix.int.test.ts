@@ -257,6 +257,11 @@ const writes: [
     (tx) => many(tx.invoice.updateMany({ where: { id: "invoice_1" }, data: { status: "PAID" } })),
   ],
   [
+    "void an open invoice",
+    ["OWNER", "MANAGER"],
+    (tx) => many(tx.invoice.updateMany({ where: { id: "invoice_1" }, data: { status: "VOID" } })),
+  ],
+  [
     "mark a payment succeeded",
     [],
     (tx) =>

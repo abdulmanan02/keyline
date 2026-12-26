@@ -162,6 +162,7 @@ export async function transitionRequest(
       where: { requestId },
       data: { requestId: null, bookedAt: null },
     });
+    await voidOpenInvoices(tx, actor, requestId);
   }
 
   await tx.requestEvent.create({
@@ -181,6 +182,24 @@ export async function transitionRequest(
     before: { status: from },
     after: { status: to },
   });
+}
+
+/** Cancelled work is not charged for. A paid invoice stays: refunds are not handled here. */
+async function voidOpenInvoices(tx: Tx, actor: Actor, requestId: string) {
+  const voided = await tx.invoice.updateManyAndReturn({
+    where: { requestId, status: "OPEN" },
+    data: { status: "VOID" },
+    select: { id: true },
+  });
+  for (const { id } of voided) {
+    await audit(tx, actor, {
+      action: "invoice.voided",
+      entityType: "invoice",
+      entityId: id,
+      before: { status: "OPEN" },
+      after: { status: "VOID" },
+    });
+  }
 }
 
 export const assignInput = z.object({
