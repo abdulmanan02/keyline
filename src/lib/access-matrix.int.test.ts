@@ -411,6 +411,15 @@ describe("database setup", () => {
     expect(unprotected.map((t) => t.name).filter((name) => !exempt.includes(name))).toEqual([]);
   });
 
+  it("lets no temporary table stand in for a real one in a privileged function", async () => {
+    // Without pg_temp named last, PostgreSQL looks there first, and anyone may create one.
+    const open = await owner.$queryRaw<{ name: string }[]>`
+      SELECT proname AS name FROM pg_proc
+      WHERE pronamespace = 'public'::regnamespace AND prosecdef
+        AND NOT EXISTS (SELECT FROM unnest(proconfig) c WHERE c LIKE 'search_path=%, pg_temp')`;
+    expect(open.map((f) => f.name)).toEqual([]);
+  });
+
   it("connects the app as a role that cannot bypass it", async () => {
     const [role] = await db.$queryRaw<{ name: string; super: boolean; bypass: boolean }[]>`
       SELECT rolname AS name, rolsuper AS super, rolbypassrls AS bypass
