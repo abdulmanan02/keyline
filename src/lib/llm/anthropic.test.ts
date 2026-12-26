@@ -22,10 +22,10 @@ function sse(blocks: object[], stopReason: string) {
       },
     ],
     ...blocks.flatMap((block, index): [string, object][] => {
-      const { delta, ...start } = block as { delta: object };
+      const { delta, ...start } = block as { delta?: object };
       return [
         ["content_block_start", { index, content_block: start }],
-        ["content_block_delta", { index, delta }],
+        ...(delta ? [["content_block_delta", { index, delta }] as [string, object]] : []),
         ["content_block_stop", { index }],
       ];
     }),
@@ -108,6 +108,23 @@ describe("createAnthropicLlm", () => {
       role: "user",
       content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "[]" }],
     });
+  });
+
+  it("drops what a model left unfinished when another took over", async () => {
+    const handover = {
+      type: "fallback",
+      from: { model: "claude-opus-5-6" },
+      to: { model: "claude-opus-4-8" },
+    };
+    const second = { ...toolUse, id: "toolu_2" };
+    const { llm } = setup(sse([thinking, text, toolUse, handover, thinking, second], "tool_use"));
+
+    const result = await llm.chat(request);
+
+    expect(result.toolCalls.map((call) => call.id)).toEqual(["toolu_2"]);
+    expect(result.content).toBe("Let me check.");
+    const kept = result.native?.content as { type: string }[];
+    expect(kept.map((block) => block.type)).toEqual(["text", "fallback", "thinking", "tool_use"]);
   });
 
   it.each([

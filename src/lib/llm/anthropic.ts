@@ -58,6 +58,18 @@ function toStopReason(reason: Anthropic.Beta.BetaStopReason | null): StopReason 
   }
 }
 
+/**
+ * A model that declines part way through hands over to another, at a "fallback" block. What it had
+ * been thinking or about to call was never finished: it must not be run, nor sent back later. The
+ * text it wrote stands, since the user has seen it.
+ */
+function withoutUnfinished(content: Anthropic.Beta.BetaContentBlock[]) {
+  const handover = content.findLastIndex((block) => block.type === "fallback");
+  return content.filter(
+    (block, index) => index > handover || block.type === "text" || block.type === "fallback",
+  );
+}
+
 export function createAnthropicLlm(client: Anthropic, model = DEFAULT_MODEL): LlmClient {
   async function request({ system, messages, tools, onText, signal }: ChatRequest) {
     const stream = client.beta.messages.stream(
@@ -107,13 +119,14 @@ export function createAnthropicLlm(client: Anthropic, model = DEFAULT_MODEL): Ll
       }
 
       const { usage } = message;
+      const content = withoutUnfinished(message.content);
       return {
-        content: message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
-        toolCalls: message.content.flatMap((b) =>
+        content: content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""),
+        toolCalls: content.flatMap((b) =>
           b.type === "tool_use" ? [{ id: b.id, name: b.name, input: b.input }] : [],
         ),
         stopReason: toStopReason(message.stop_reason),
-        native: { provider: PROVIDER, content: message.content },
+        native: { provider: PROVIDER, content },
         model: message.model,
         usage: {
           inputTokens:
