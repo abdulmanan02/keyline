@@ -4,6 +4,7 @@ import { z } from "zod";
 import { DomainError } from "@/lib/errors";
 import { formatDateTime } from "@/lib/labels";
 import type { Tool, ToolCall, ToolResult } from "@/lib/llm/types";
+import { logger } from "@/lib/logger";
 import { canTransition } from "@/lib/request-status";
 import { ALL_ROLES, type Actor } from "@/lib/roles";
 import type { RunAsUser } from "@/server/inbound-messages";
@@ -179,7 +180,7 @@ export const changesData = (name: string) => isToolName(name) && "confirm" in TO
 function explain(error: unknown) {
   if (error instanceof DomainError) return error.message;
   if (error instanceof z.ZodError) return `Invalid arguments: ${z.prettifyError(error)}`;
-  console.error("Assistant tool failed", error);
+  logger.error({ err: error }, "assistant tool failed");
   return "That did not work because of an internal error";
 }
 

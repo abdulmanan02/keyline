@@ -6,6 +6,7 @@ import { parseEnv } from "@/env";
 import { runAction, type ActionState } from "@/lib/action";
 import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { createPaymentGateway } from "@/lib/payments/gateway";
 import { STAFF_ROLES, type Actor } from "@/lib/roles";
 import { runJobsSoon } from "@/server/jobs/run";
@@ -44,6 +45,6 @@ async function startPayment(actor: Actor, quoteId: string) {
     const gateway = createPaymentGateway(parseEnv(process.env));
     await ensurePaymentIntent((run) => db.$withRls(actor, run), actor, gateway, invoice.id);
   } catch (error) {
-    console.error("Could not create a PaymentIntent", error);
+    logger.error({ err: error, quoteId }, "could not create a payment intent");
   }
 }

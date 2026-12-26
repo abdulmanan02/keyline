@@ -7,6 +7,7 @@ import { DomainError } from "@/lib/errors";
 import { guardErrorResponse, requireRole } from "@/lib/guards";
 import { assistantMode, createAnthropic } from "@/lib/llm";
 import { ALL_ROLES, type Actor } from "@/lib/roles";
+import { withLogging } from "@/lib/route";
 import {
   decide,
   sendMessage,
@@ -32,7 +33,7 @@ const body = z.union([
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
 /** One chat turn. The reply streams back as one JSON event per line. */
-export async function POST(request: Request) {
+export const POST = withLogging("assistant", async (request: Request, _: unknown, log) => {
   const env = parseEnv(process.env);
   // Cookies are SameSite=Lax; checking the origin as well costs nothing.
   if (request.headers.get("origin") !== new URL(env.APP_URL).origin) {
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
           });
         }
       } catch (error) {
-        if (!(error instanceof DomainError)) console.error("Assistant turn failed", error);
+        if (!(error instanceof DomainError)) log.error({ err: error }, "assistant turn failed");
         const message =
           error instanceof DomainError ? error.message : "Something went wrong. Please try again.";
         emit({ type: "error", message });
@@ -93,4 +94,4 @@ export async function POST(request: Request) {
   return new Response(stream, {
     headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" },
   });
-}
+});

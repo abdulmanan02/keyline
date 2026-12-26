@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { parseEnv } from "@/env";
 import { db as appDb } from "@/lib/db";
 import { getWorkerDb } from "@/lib/db-worker";
+import { logger } from "@/lib/logger";
 import { createMailer } from "@/lib/mail/mailer";
 import { createJobHandlers } from "@/server/jobs/handlers";
 import { runDueJobs } from "@/server/jobs/queue";
@@ -35,7 +36,7 @@ export function runJobsSoon() {
     try {
       await runJobs();
     } catch (error) {
-      console.error("Job run failed", error);
+      logger.error({ err: error }, "job run failed");
     }
   });
 }

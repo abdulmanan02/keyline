@@ -1,5 +1,7 @@
 import type { Job, Prisma, PrismaClient } from "@prisma/client";
 
+import { logger } from "@/lib/logger";
+
 type Tx = Prisma.TransactionClient;
 
 /** A running job older than this is assumed to have died with its process. */
@@ -66,6 +68,11 @@ export async function runDueJobs(
       summary.succeeded++;
     } catch (error) {
       const exhausted = job.attempts >= job.maxAttempts;
+      // Ids and counts only: a payload may hold what someone wrote.
+      logger[exhausted ? "error" : "warn"](
+        { err: error, jobId: job.id, type: job.type, attempts: job.attempts },
+        exhausted ? "job gave up" : "job failed, will retry",
+      );
       await db.job.update({
         where: { id: job.id },
         data: {
