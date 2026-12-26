@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 
-import { raiseRequest, signIn } from "./support";
+import { e2eEnv } from "./env";
+import { raiseRequest, see, signIn } from "./support";
 
 test("people see only what is theirs", async ({ browser, request }) => {
   const health = await request.get("/api/health");
@@ -36,4 +38,22 @@ test("people see only what is theirs", async ({ browser, request }) => {
     await expect((await request.get("/api/availability?requestId=x")).status()).toBe(401);
     await expect((await request.get("/api/cron/sla")).status()).toBe(401);
   });
+});
+
+test("a link into another of your organizations offers to take you there", async ({ browser }) => {
+  // The owner of Acme also manages Birch.
+  const owner = new PrismaClient({ datasourceUrl: e2eEnv().DIRECT_DATABASE_URL });
+  await owner.membership.create({
+    data: { userId: "user_acme_owner", organizationId: "org_birch", role: "MANAGER" },
+  });
+  await owner.$disconnect();
+
+  const both = await signIn(browser, "owner@acme.test");
+  await both.goto("/requests/request_birch_1");
+  await both.getByRole("button", { name: "Switch to Birch Lettings" }).click();
+  await expect(both.getByRole("heading", { name: "Kitchen tap is leaking" })).toBeVisible();
+  await expect(both).toHaveURL(/request_birch_1/);
+
+  expect((await both.goto("/requests/no-such-request"))?.status()).toBe(404);
+  await see(both, "There is nothing here");
 });

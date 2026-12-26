@@ -1,14 +1,16 @@
 import type { RequestStatus } from "@prisma/client";
 import { notFound } from "next/navigation";
 
+import { switchOrganization } from "@/app/actions/organization";
 import { addCommentAction, assignPartnerAction, transitionAction } from "@/app/actions/requests";
+import { auth } from "@/auth";
 import { ActionForm } from "@/components/action-form";
 import { styles } from "@/components/styles";
 import { getPageContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { formatDateTime, label } from "@/lib/labels";
 import { canTransition, nextStatuses } from "@/lib/request-status";
-import { ALL_ROLES, isStaff } from "@/lib/roles";
+import { ALL_ROLES, isStaff, type Actor } from "@/lib/roles";
 import { listPartners } from "@/server/requests";
 import { listFreeSlots } from "@/server/visits";
 
@@ -24,6 +26,34 @@ const moveLabels: Partial<Record<RequestStatus, string>> = {
   DONE: "Mark as done",
   CANCELLED: "Cancel request",
 };
+
+/**
+ * Not in the organization being worked in. A link from an email may still be about another one this
+ * person belongs to, so say where it is and offer to go there.
+ */
+async function Elsewhere({ requestId, actor }: { requestId: string; actor: Actor }) {
+  const session = await auth();
+  const others = (session?.memberships ?? []).filter(
+    (membership) => membership.organizationId !== actor.organizationId,
+  );
+  for (const { organizationId, organizationName } of others) {
+    const found = await db.$withRls({ userId: actor.userId, organizationId }, (tx) =>
+      tx.maintenanceRequest.count({ where: { id: requestId, organizationId } }),
+    );
+    if (found === 0) continue;
+    return (
+      <form action={switchOrganization}>
+        <h1 className="text-2xl font-semibold">This request is at {organizationName}</h1>
+        <p className="mt-2">You are working in another organization at the moment.</p>
+        <input type="hidden" name="organizationId" value={organizationId} />
+        <button type="submit" className={`mt-4 ${styles.button}`}>
+          Switch to {organizationName}
+        </button>
+      </form>
+    );
+  }
+  notFound();
+}
 
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await getPageContext(ALL_ROLES);
@@ -47,7 +77,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       },
     }),
   );
-  if (!request) notFound();
+  if (!request) return <Elsewhere requestId={id} actor={actor} />;
   const { unit } = request;
   const canAssign =
     isStaff(actor.role) && (request.status === "NEW" || request.status === "TRIAGED");
