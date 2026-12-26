@@ -4,7 +4,8 @@ const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
 const optionalString = z.preprocess(emptyToUndefined, z.string().optional());
 
 export function isLocal(url: string) {
-  return ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+  // The checks below still run when APP_URL is invalid, and must not throw over it.
+  return URL.canParse(url) && ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
 }
 
 const envSchema = z
@@ -41,6 +42,10 @@ const envSchema = z
       z.enum(["anthropic", "demo"]).optional(),
     ),
     ASSISTANT_MODEL: optionalString,
+    // Adds password-free sign-in as the seeded demo accounts. For a throwaway demo site only.
+    DEMO_LOGINS: z
+      .preprocess(emptyToUndefined, z.enum(["true", "false"]).optional())
+      .transform((value) => value === "true"),
     // Optional: without it, nothing is sent to Sentry.
     NEXT_PUBLIC_SENTRY_DSN: z.preprocess(emptyToUndefined, z.url().optional()),
     // Test mode only: live keys are rejected on purpose. Leave empty to simulate payments locally.
@@ -78,7 +83,11 @@ const envSchema = z
 export type Env = z.infer<typeof envSchema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // A Vercel preview has a new address each time, so it may leave APP_URL unset.
+  const preview = !source.APP_URL && source.VERCEL_ENV === "preview" && source.VERCEL_URL;
+  const result = envSchema.safeParse(
+    preview ? { ...source, APP_URL: `https://${source.VERCEL_URL}` } : source,
+  );
   if (!result.success) {
     throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
   }

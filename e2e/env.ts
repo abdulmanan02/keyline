@@ -24,5 +24,6 @@ export function e2eEnv() {
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "",
     RESEND_API_KEY: "",
     NEXT_PUBLIC_SENTRY_DSN: "",
+    DEMO_LOGINS: "true",
   };
 }

@@ -48,13 +48,17 @@ test("a fault from report to finished, paid work", async ({ browser }) => {
 
   await test.step("a visit is booked", async () => {
     await partner.goto("/availability");
-    const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-    await partner.getByLabel("Start").fill(`${nextWeek}T09:00`);
+    // Further out than the demo data's free times, so this slot is the test's own.
+    const day = new Date(Date.now() + 10 * 86_400_000);
+    const shown = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+    const slot = (page: typeof partner) =>
+      page.getByRole("listitem").filter({ hasText: shown.format(day) });
+    await partner.getByLabel("Start").fill(`${day.toISOString().slice(0, 10)}T09:00`);
     await partner.getByRole("button", { name: "Add time" }).click();
-    await expect(partner.getByRole("button", { name: "Remove" })).toBeVisible();
+    await expect(slot(partner)).toBeVisible();
 
     await tenant.goto(url);
-    await tenant.getByRole("button", { name: "Book" }).click();
+    await slot(tenant).getByRole("button", { name: "Book" }).click();
     await see(tenant, "moved it to scheduled");
   });
 

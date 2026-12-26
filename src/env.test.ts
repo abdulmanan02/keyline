@@ -35,6 +35,21 @@ describe("parseEnv", () => {
     });
   });
 
+  it("takes a preview deployment's own address when APP_URL is unset", () => {
+    const preview = { ...valid, APP_URL: "", VERCEL_URL: "keyline-abc.vercel.app" };
+    const secrets = { STRIPE_WEBHOOK_SECRET: "whsec_a_real_looking_secret" };
+    expect(parseEnv({ ...preview, ...secrets, VERCEL_ENV: "preview" }).APP_URL).toBe(
+      "https://keyline-abc.vercel.app",
+    );
+    expect(() => parseEnv({ ...preview, ...secrets, VERCEL_ENV: "production" })).toThrow(/APP_URL/);
+  });
+
+  it("leaves demo sign-in off unless asked", () => {
+    expect(parseEnv(valid).DEMO_LOGINS).toBe(false);
+    expect(parseEnv({ ...valid, DEMO_LOGINS: "true" }).DEMO_LOGINS).toBe(true);
+    expect(() => parseEnv({ ...valid, DEMO_LOGINS: "yes" })).toThrow(/DEMO_LOGINS/);
+  });
+
   it("refuses live Stripe keys", () => {
     expect(() =>
       parseEnv({
