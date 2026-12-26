@@ -22,18 +22,23 @@ const requestDetails = {
   visit: true,
 } as const;
 
-/** What to say and who to say it to, read fresh each time so it is never out of date. */
+/**
+ * What to say and who to say it to, read fresh each time so it is never out of date. Null when there
+ * is no longer anything to say.
+ */
 export async function describeNotification(
   db: PrismaClient,
   kind: NotificationKind,
   id: string,
-): Promise<Notification> {
+): Promise<Notification | null> {
   const quote =
     kind === "quote_approved" ? await db.quote.findUniqueOrThrow({ where: { id } }) : null;
   const request = await db.maintenanceRequest.findUniqueOrThrow({
     where: { id: quote?.requestId ?? id },
     include: requestDetails,
   });
+  // Cancelled while the email was waiting: the news, and any visit, are off.
+  if (request.status === "CANCELLED") return null;
   const { unit, organization } = request;
   const where = `${unit.property.name}, ${unit.label}`;
   const base = { organizationName: organization.name, actionLabel: "Open request" };

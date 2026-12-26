@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { NotificationEmail } from "@/emails/notification";
 import type { Mailer } from "@/lib/mail/mailer";
-import { enqueue, type JobHandlers } from "@/server/jobs/queue";
+import { enqueueAll, type JobHandlers } from "@/server/jobs/queue";
 import { describeNotification } from "@/server/notifications/content";
 import { NOTIFICATION_KINDS } from "@/server/notifications/enqueue";
 
@@ -19,22 +19,23 @@ export function createNotificationHandlers({ db, mailer, appUrl }: NotificationD
     // One job per recipient, so a failure for one person does not email the others again.
     async notify(payload) {
       const { kind, id } = notifyPayload.parse(payload);
-      const { recipientIds } = await describeNotification(db, kind, id);
-      await db.$transaction(async (tx) => {
-        for (const userId of recipientIds) {
-          await enqueue(
-            tx,
-            "email.send",
-            { kind, id, userId },
-            { dedupeKey: `email:${kind}:${id}:${userId}` },
-          );
-        }
-      });
+      const notification = await describeNotification(db, kind, id);
+      const recipientIds = notification?.recipientIds ?? [];
+      await enqueueAll(
+        db,
+        "email.send",
+        recipientIds.map((userId) => ({
+          payload: { kind, id, userId },
+          dedupeKey: `email:${kind}:${id}:${userId}`,
+        })),
+      );
     },
 
     async "email.send"(payload) {
       const { kind, id, userId } = emailPayload.parse(payload);
-      const { subject, props, requestId, attachments } = await describeNotification(db, kind, id);
+      const notification = await describeNotification(db, kind, id);
+      if (!notification) return;
+      const { subject, props, requestId, attachments } = notification;
       const { email } = await db.user.findUniqueOrThrow({
         where: { id: userId },
         select: { email: true },

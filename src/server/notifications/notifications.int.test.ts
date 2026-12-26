@@ -6,7 +6,7 @@ import type { Email, Mailer } from "../../lib/mail/mailer";
 import { createJobHandlers } from "../jobs/handlers";
 import { runDueJobs } from "../jobs/queue";
 import { decideQuote } from "../quotes";
-import { createRequest } from "../requests";
+import { createRequest, transitionRequest } from "../requests";
 import { flagSlaBreaches } from "../sla-breaches";
 import { bookVisit } from "../visits";
 
@@ -21,17 +21,19 @@ const mailer: Mailer = {
   },
 };
 
-/** Run the queue a few times over, so that jobs queued by jobs run too. */
-async function drain(aheadMs = 0) {
+/** Run everything due, or due within `aheadMs`, including the jobs those jobs queue. */
+function drain(aheadMs = 0) {
   const handlers = createJobHandlers({
     db: worker,
     asUser: (context, run) => db.$withRls(context, run),
     mailer,
     appUrl: "http://localhost:3000",
   });
-  for (let round = 0; round < 3; round++) {
-    await runDueJobs(worker, handlers, { now: new Date(Date.now() + aheadMs) });
-  }
+  return runDueJobs(
+    worker,
+    handlers,
+    aheadMs ? { now: new Date(Date.now() + aheadMs) } : undefined,
+  );
 }
 const userId = async (email: string) =>
   (await owner.user.findUniqueOrThrow({ where: { email } })).id;
@@ -103,6 +105,21 @@ describe("notification emails", () => {
       expect(email.attachments?.[0].filename).toBe("visit.ics");
       expect(email.attachments?.[0].content).toContain("DTSTART:20310101T090000Z");
     }
+  });
+
+  it("says nothing about a visit that was cancelled before the email went out", async () => {
+    await owner.maintenanceRequest.update({
+      where: { id: "request_1" },
+      data: { status: "APPROVED" },
+    });
+    await asActor(tenant, (tx) =>
+      bookVisit(tx, tenant, { requestId: "request_1", slotId: "slot_free" }),
+    );
+    await asActor(manager, (tx) => transitionRequest(tx, manager, "request_1", "CANCELLED"));
+    await drain();
+
+    expect(sent).toEqual([]);
+    expect(await owner.job.findMany({ where: { lastError: { not: null } } })).toEqual([]);
   });
 
   it("tells each manager when a request goes overdue", async () => {
