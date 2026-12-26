@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-import { audit } from "@/server/audit";
+import { auditAll } from "@/server/audit";
 import { notify } from "@/server/notifications/enqueue";
 
 /**
@@ -19,19 +19,20 @@ export async function flagSlaBreaches(db: PrismaClient, now = new Date()) {
       select: { id: true, organizationId: true, slaDueAt: true },
     });
 
-    for (const request of breached) {
-      await audit(
-        tx,
-        { organizationId: request.organizationId, userId: null },
-        {
+    // One statement each, so that a long backlog still fits in the transaction.
+    await auditAll(
+      tx,
+      breached.map(({ id, organizationId, slaDueAt }) => ({
+        actor: { organizationId, userId: null },
+        entry: {
           action: "request.sla_breached",
           entityType: "request",
-          entityId: request.id,
-          after: { slaDueAt: request.slaDueAt?.toISOString() ?? null },
+          entityId: id,
+          after: { slaDueAt: slaDueAt?.toISOString() ?? null },
         },
-      );
-      await notify(tx, "sla_breached", request.id);
-    }
+      })),
+    );
+    await notify(tx, "sla_breached", ...breached.map(({ id }) => id));
     return breached.length;
   });
 }

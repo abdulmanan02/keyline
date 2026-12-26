@@ -6,7 +6,7 @@ import { z } from "zod";
 import { NotificationEmail } from "@/emails/notification";
 import { STAFF_ROLES } from "@/lib/roles";
 import { APP_TIME_ZONE, zonedToUtc } from "@/lib/time";
-import { enqueue, type JobHandlers } from "@/server/jobs/queue";
+import { enqueueAll, type JobHandlers } from "@/server/jobs/queue";
 import type { NotificationDeps } from "@/server/notifications/handlers";
 
 /** "2030-01-10": the calendar date in the UK at this instant. */
@@ -46,26 +46,19 @@ async function countWork(db: PrismaClient, organizationId: string, now: Date) {
 export async function queueDailyDigests(db: PrismaClient, now = new Date()) {
   const date = ukDate(now);
   const staff = await db.membership.findMany({ where: { role: { in: [...STAFF_ROLES] } } });
-  const busy = new Map<string, boolean>();
-  let queued = 0;
-
-  for (const { organizationId, userId } of staff) {
-    if (!busy.has(organizationId)) {
-      busy.set(organizationId, (await countWork(db, organizationId, now)).length > 0);
-    }
-    if (!busy.get(organizationId)) continue;
-
-    await db.$transaction((tx) =>
-      enqueue(
-        tx,
-        "digest.send",
-        { organizationId, userId },
-        { dedupeKey: `digest:${organizationId}:${userId}:${date}` },
-      ),
-    );
-    queued++;
+  const busy = new Set<string>();
+  for (const organizationId of new Set(staff.map((member) => member.organizationId))) {
+    if ((await countWork(db, organizationId, now)).length > 0) busy.add(organizationId);
   }
-  return queued;
+
+  const digests = staff
+    .filter(({ organizationId }) => busy.has(organizationId))
+    .map(({ organizationId, userId }) => ({
+      payload: { organizationId, userId },
+      dedupeKey: `digest:${organizationId}:${userId}:${date}`,
+    }));
+  await enqueueAll(db, "digest.send", digests);
+  return digests.length;
 }
 
 const digestPayload = z.object({ organizationId: z.string(), userId: z.string() });

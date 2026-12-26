@@ -14,9 +14,21 @@ type Entry = {
 type AuditActor = Pick<Actor, "organizationId"> & { userId: string | null };
 
 /** Record a change. Pass the transaction that makes the change, so both happen or neither. */
-export async function audit(tx: Prisma.TransactionClient, actor: AuditActor, entry: Entry) {
+export function audit(tx: Prisma.TransactionClient, actor: AuditActor, entry: Entry) {
+  return auditAll(tx, [{ actor, entry }]);
+}
+
+/** Many changes at once, in one statement. */
+export async function auditAll(
+  tx: Prisma.TransactionClient,
+  changes: { actor: AuditActor; entry: Entry }[],
+) {
   // createMany has no RETURNING, so roles that cannot read the log can still write to it.
   await tx.auditLog.createMany({
-    data: [{ ...entry, organizationId: actor.organizationId, actorId: actor.userId }],
+    data: changes.map(({ actor, entry }) => ({
+      ...entry,
+      organizationId: actor.organizationId,
+      actorId: actor.userId,
+    })),
   });
 }

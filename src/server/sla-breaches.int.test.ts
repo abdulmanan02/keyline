@@ -40,6 +40,23 @@ describe("flagSlaBreaches", () => {
     expect(a + b).toBe(2);
   });
 
+  it("copes with a long backlog", async () => {
+    const overdue = {
+      organizationId: "org_a",
+      unitId: "unit_1",
+      createdById: "tenant_1",
+      title: "Leak",
+      description: "Leaking",
+      category: "PLUMBING" as const,
+      slaDueAt: new Date("2030-01-01T00:00:00Z"),
+    };
+    await owner.maintenanceRequest.createMany({ data: Array(4000).fill(overdue) });
+
+    await expect(flagSlaBreaches(worker, now)).resolves.toBe(4000);
+    expect(await owner.job.count()).toBe(4000);
+    expect(await owner.auditLog.count({ where: { action: "request.sla_breached" } })).toBe(4000);
+  });
+
   it("leaves alone work that is finished, cancelled or not yet due", async () => {
     await due("request_1", "2030-01-10T11:00:00Z", "DONE");
     await due("request_2", "2030-01-10T11:00:00Z", "CANCELLED");
