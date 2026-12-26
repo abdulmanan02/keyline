@@ -8,7 +8,10 @@ import { createMailer } from "@/lib/mail/mailer";
 import { createJobHandlers } from "@/server/jobs/handlers";
 import { runDueJobs } from "@/server/jobs/queue";
 
-export async function runJobs() {
+/** For the cron routes, which may run for 60 seconds. */
+export const CRON_BUDGET_MS = 50_000;
+
+export function runJobs(budgetMs?: number) {
   const env = parseEnv(process.env);
   const db = getWorkerDb();
   const handlers = createJobHandlers({
@@ -17,17 +20,7 @@ export async function runJobs() {
     mailer: createMailer(env),
     appUrl: env.APP_URL,
   });
-
-  // A job can queue more jobs (one email per recipient), so go round again until quiet.
-  const total = { succeeded: 0, retried: 0, dead: 0 };
-  for (let round = 0; round < 5; round++) {
-    const summary = await runDueJobs(db, handlers);
-    total.succeeded += summary.succeeded;
-    total.retried += summary.retried;
-    total.dead += summary.dead;
-    if (summary.succeeded === 0) break;
-  }
-  return total;
+  return runDueJobs(db, handlers, { budgetMs });
 }
 
 /** Run new work once the response has gone out. The cron route catches anything this misses. */

@@ -7,11 +7,9 @@ const env = (extra: Partial<Env>) => ({ EMAIL_SERVER_HOST: "mail", ...extra }) a
 
 describe("smtpOptions", () => {
   it("sends no credentials to a local mail catcher", () => {
-    expect(smtpOptions(env({ EMAIL_SERVER_PORT: 1025 }))).toEqual({
-      host: "mail",
-      port: 1025,
-      secure: false,
-    });
+    const options = smtpOptions(env({ EMAIL_SERVER_PORT: 1025 }));
+    expect(options).toMatchObject({ host: "mail", port: 1025, secure: false });
+    expect(options).not.toHaveProperty("auth");
   });
 
   it("signs in, over TLS on port 465", () => {

@@ -66,6 +66,33 @@ describe("job queue", () => {
     expect(new Set(ids).size).toBe(6);
   });
 
+  it("locks a job only when it is about to run it", async () => {
+    for (let i = 0; i < 3; i++) await add("slow");
+    const running: number[] = [];
+    const slow = async () => {
+      running.push(await owner.job.count({ where: { status: "RUNNING" } }));
+    };
+
+    await runDueJobs(worker, { slow }, { now: start });
+    expect(running).toEqual([1, 1, 1]);
+  });
+
+  it("gets to work that is waiting behind many failures", async () => {
+    await owner.job.createMany({
+      data: Array.from({ length: 30 }, () => ({ type: "fails", payload: {}, runAt: start })),
+    });
+    await owner.job.create({ data: { type: "ok", payload: {}, runAt: later(1) } });
+    const ok = vi.fn().mockResolvedValue(undefined);
+    const fails = () => Promise.reject(new Error("no luck"));
+
+    await expect(runDueJobs(worker, { ok, fails }, { now: later(1) })).resolves.toEqual({
+      succeeded: 1,
+      retried: 30,
+      dead: 0,
+    });
+    expect(ok).toHaveBeenCalledTimes(1);
+  });
+
   it("takes back a job whose runner disappeared", async () => {
     await add("ok");
     await claimJobs(worker, start, 1);
