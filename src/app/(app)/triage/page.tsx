@@ -1,12 +1,13 @@
 import { Priority, RequestCategory, RequestStatus } from "@prisma/client";
 import Link from "next/link";
 
+import { Pager } from "@/components/pager";
 import { styles } from "@/components/styles";
 import { getPageContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { formatDateTime, label } from "@/lib/labels";
 import { STAFF_ROLES } from "@/lib/roles";
-import { listForTriage, triageParams } from "@/server/requests";
+import { listRequests, listParams } from "@/server/requests";
 
 type Option = { value: string; text: string };
 
@@ -40,9 +41,9 @@ export default async function TriagePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const actor = await getPageContext(STAFF_ROLES);
-  const params = triageParams.parse(await searchParams);
+  const params = listParams.parse(await searchParams);
   const { requests, nextCursor, properties } = await db.$withRls(actor, async (tx) => ({
-    ...(await listForTriage(tx, actor, params)),
+    ...(await listRequests(tx, actor, params)),
     properties: await tx.property.findMany({
       where: { organizationId: actor.organizationId },
       orderBy: { name: "asc" },
@@ -54,11 +55,6 @@ export default async function TriagePage({
     const value = params[key];
     if (value) filters.set(key, value);
   }
-  const pageHref = (cursor?: string) => {
-    const query = new URLSearchParams(filters);
-    if (cursor) query.set("cursor", cursor);
-    return `/triage?${query}`;
-  };
   const now = new Date();
 
   return (
@@ -119,18 +115,7 @@ export default async function TriagePage({
         </ul>
       )}
 
-      <div className="mt-4 flex gap-4">
-        {params.cursor && (
-          <Link href={pageHref()} className={styles.link}>
-            First page
-          </Link>
-        )}
-        {nextCursor && (
-          <Link href={pageHref(nextCursor)} className={styles.link}>
-            Next page
-          </Link>
-        )}
-      </div>
+      <Pager path="/triage" query={filters} cursor={params.cursor} nextCursor={nextCursor} />
     </>
   );
 }

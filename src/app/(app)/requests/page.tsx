@@ -1,21 +1,21 @@
 import Link from "next/link";
 
+import { Pager } from "@/components/pager";
 import { styles } from "@/components/styles";
 import { getPageContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { formatDateTime, label } from "@/lib/labels";
 import { ALL_ROLES } from "@/lib/roles";
+import { listParams, listRequests } from "@/server/requests";
 
-export default async function RequestsPage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function RequestsPage({ searchParams }: Props) {
   const actor = await getPageContext(ALL_ROLES);
+  const { cursor } = listParams.parse(await searchParams);
   // Row level security narrows this to what a tenant raised or a partner was assigned.
-  const requests = await db.$withRls(actor, (tx) =>
-    tx.maintenanceRequest.findMany({
-      where: { organizationId: actor.organizationId },
-      include: { unit: { include: { property: { select: { name: true } } } } },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 50,
-    }),
+  const { requests, nextCursor } = await db.$withRls(actor, (tx) =>
+    listRequests(tx, actor, { cursor }),
   );
 
   return (
@@ -46,6 +46,7 @@ export default async function RequestsPage() {
           ))}
         </ul>
       )}
+      <Pager path="/requests" cursor={cursor} nextCursor={nextCursor} />
     </>
   );
 }

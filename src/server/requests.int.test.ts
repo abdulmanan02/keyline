@@ -6,7 +6,7 @@ import {
   addComment,
   assignPartner,
   createRequest,
-  listForTriage,
+  listRequests,
   transitionRequest,
 } from "./requests";
 import { asActor, disconnect, fixtureActors, owner } from "../../test/clients";
@@ -160,9 +160,9 @@ describe("assignPartner", () => {
   });
 });
 
-describe("listForTriage", () => {
-  const page = (params: Parameters<typeof listForTriage>[2], size: number) =>
-    asActor(manager, (tx) => listForTriage(tx, manager, params, size));
+describe("listRequests", () => {
+  const page = (params: Parameters<typeof listRequests>[2], size: number) =>
+    asActor(manager, (tx) => listRequests(tx, manager, params, size));
 
   it("pages through every request once, even when timestamps tie", async () => {
     await owner.maintenanceRequest.updateMany({
@@ -181,6 +181,12 @@ describe("listForTriage", () => {
 
     expect(seen).toHaveLength(total);
     expect(new Set(seen).size).toBe(total);
+  });
+
+  it("lists only a tenant's own to the tenant", async () => {
+    const { requests } = await asActor(tenant, (tx) => listRequests(tx, tenant, {}, 50));
+    expect(requests.length).toBeGreaterThan(1);
+    expect(new Set(requests.map((r) => r.createdById))).toEqual(new Set(["tenant_1"]));
   });
 
   it("filters by property and status", async () => {

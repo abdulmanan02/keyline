@@ -252,7 +252,7 @@ export async function assignPartner(
 }
 
 // Values come from the URL, so anything unrecognised is ignored rather than reported.
-export const triageParams = z.object({
+export const listParams = z.object({
   status: z.enum(RequestStatus).optional().catch(undefined),
   priority: z.enum(Priority).optional().catch(undefined),
   category: z.enum(RequestCategory).optional().catch(undefined),
@@ -260,14 +260,14 @@ export const triageParams = z.object({
   cursor: z.string().optional().catch(undefined),
 });
 
-export const TRIAGE_PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
-/** Newest first, one page at a time. */
-export async function listForTriage(
+/** The requests this person may see, newest first, one page at a time. */
+export async function listRequests(
   tx: Tx,
   actor: Actor,
-  { status, priority, category, propertyId, cursor }: z.infer<typeof triageParams>,
-  pageSize = TRIAGE_PAGE_SIZE,
+  { status, priority, category, propertyId, cursor }: z.infer<typeof listParams>,
+  pageSize = PAGE_SIZE,
 ) {
   const after = decodeCursor(cursor);
   const rows = await tx.maintenanceRequest.findMany({
