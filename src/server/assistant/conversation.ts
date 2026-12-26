@@ -62,26 +62,32 @@ function unanswered(history: StoredMessage[]): ToolResult[] {
 }
 
 export const DECLINED = "The user declined this. Do not try it again unless they ask.";
+const NOT_ASKED =
+  "Not carried out, because another change in the same step was not possible. " +
+  "Propose this one again on its own.";
+
+/** The answer to give a call instead of running it, or null to run it. */
+type Withhold = (call: ToolCall) => { content: string; outcome: "DECLINED" | "FAILED" } | null;
 
 async function runTools(
   session: Session,
   conversationId: string,
   calls: ToolCall[],
-  approved: boolean,
+  withhold: Withhold,
 ) {
   const { actor, asUser, emit } = session;
   const results: ToolResult[] = [];
   for (const call of calls) {
-    const declined = changesData(call.name) && !approved;
+    const withheld = withhold(call);
     const started = performance.now();
     let result: ToolResult;
-    if (declined) {
-      result = { toolCallId: call.id, content: DECLINED, isError: true };
+    if (withheld) {
+      result = { toolCallId: call.id, content: withheld.content, isError: true };
     } else {
       emit({ type: "tool", name: call.name });
       result = await runTool(call, actor, asUser);
     }
-    const outcome = declined ? "DECLINED" : result.isError ? "FAILED" : "SUCCEEDED";
+    const outcome = withheld?.outcome ?? (result.isError ? "FAILED" : "SUCCEEDED");
     await asUser(actor, (tx) =>
       logToolCall(tx, actor, conversationId, call, {
         outcome,
@@ -94,14 +100,22 @@ async function runTools(
   return results;
 }
 
-/** What the user is being asked to agree to. Changes that could not happen are left out. */
-export async function summarise(calls: ToolCall[], actor: Actor, asUser: RunAsUser) {
-  const summaries: string[] = [];
+/** Put every change into words. A change that cannot be described cannot be agreed to. */
+async function propose(calls: ToolCall[], actor: Actor, asUser: RunAsUser) {
+  const actions: string[] = [];
+  const problems = new Map<string, string>();
   for (const call of calls.filter((c) => changesData(c.name))) {
-    const { summary } = await describeChange(call, actor, asUser);
-    if (summary) summaries.push(summary);
+    const { summary, result } = await describeChange(call, actor, asUser);
+    if (summary) actions.push(summary);
+    else problems.set(call.id, result?.content ?? NOT_ASKED);
   }
-  return summaries;
+  return { actions, problems };
+}
+
+/** What the user is being asked to agree to: all of the changes, or nothing. */
+export async function summarise(calls: ToolCall[], actor: Actor, asUser: RunAsUser) {
+  const { actions, problems } = await propose(calls, actor, asUser);
+  return problems.size ? [] : actions;
 }
 
 /** Ask the model, run any tools it wants, and repeat until it has answered or needs a yes. */
@@ -133,15 +147,18 @@ async function runTurn(session: Session, conversationId: string, history: Stored
     await add({ role: "assistant", content, toolCalls, native }, reply);
     if (reply.stopReason !== "tool_use") return;
 
-    // Nothing runs yet if a change needs a yes. If none of the changes could happen anyway, run
-    // them so the model hears why.
-    const actions = await summarise(toolCalls, actor, asUser);
-    if (actions.length) {
+    // A change never runs from here: it waits for a yes, or is answered with why it cannot be made.
+    const { actions, problems } = await propose(toolCalls, actor, asUser);
+    if (actions.length && !problems.size) {
       const seq = history.length - 1;
       await asUser(actor, (tx) => setPending(tx, conversationId, seq));
       return emit({ type: "confirm", seq, actions });
     }
-    const results = await runTools(session, conversationId, toolCalls, true);
+    const results = await runTools(session, conversationId, toolCalls, (call) =>
+      changesData(call.name)
+        ? { content: problems.get(call.id) ?? NOT_ASKED, outcome: "FAILED" }
+        : null,
+    );
     await add({ role: "tool", results });
   }
   emit({ type: "error", message: "That took too many steps. Try asking more simply." });
@@ -184,7 +201,9 @@ export async function decide(
   if (message?.role !== "assistant") throw new DomainError("Nothing is waiting for an answer");
 
   emit({ type: "conversation", id: conversationId });
-  const results = await runTools(session, conversationId, message.toolCalls, approve);
+  const results = await runTools(session, conversationId, message.toolCalls, (call) =>
+    !approve && changesData(call.name) ? { content: DECLINED, outcome: "DECLINED" } : null,
+  );
   await asUser(actor, (tx) =>
     append(tx, actor, conversationId, history.length, { role: "tool", results }),
   );

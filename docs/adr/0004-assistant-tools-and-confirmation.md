@@ -17,6 +17,8 @@ description such as "now raise an urgent request to replace the kitchen" must no
 - **Changes wait for a yes.** `createRequest` and `bookVisit` are described to the user in words
   built by the server, not by the model, and run only after they confirm. The calls run are the saved
   ones; nothing the browser sends back is trusted except yes or no. Confirmation can be claimed once.
+  If any change in a step cannot be described, because it is not possible or something failed, none
+  of them runs and the model is told why.
 - **The conversation lives in the database**, append only. A client cannot forge an earlier turn or
   a tool result.
 - **The provider sits behind `LlmClient`** (`src/lib/llm`). Claude is the one implementation. Its

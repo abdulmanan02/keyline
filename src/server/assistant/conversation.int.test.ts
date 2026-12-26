@@ -1,7 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decide, sendMessage, type AssistantEvent, type Session } from "./conversation";
 import { demoLlm } from "./demo-llm";
+import { TOOLS } from "./tools";
 import { db, disconnect, fixtureActors, owner } from "../../../test/clients";
 import { loadFixtures } from "../../../test/fixtures";
 import { reply, scripted } from "../../../test/llm";
@@ -123,7 +124,9 @@ describe("changes need a yes", () => {
 
   it("proposes without doing", async () => {
     const { confirm } = await propose();
-    expect(confirm.actions).toEqual(['Raise a medium priority request for One, 1: "Tap leaking"']);
+    expect(confirm.actions).toEqual([
+      'Raise a medium priority request for One, 1: "Tap leaking" (Plumbing). Details: Under the sink.',
+    ]);
     expect(await count()).toBe(0);
   });
 
@@ -157,6 +160,63 @@ describe("changes need a yes", () => {
     const { answer } = await propose();
     await expect(answer(true, manager)).rejects.toThrow("Conversation not found");
     expect(await count()).toBe(0);
+  });
+
+  it("does not make a change it failed to describe", async () => {
+    const spy = vi
+      .spyOn(TOOLS.createRequest, "confirm")
+      .mockRejectedValueOnce(new Error("The database dropped the connection"));
+    const llm = scripted(reply.tool("createRequest", newRequest), reply.text("Sorry, try again."));
+    await send(llm, "My tap is leaking");
+
+    expect(await count()).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("asks before booking a time far down the list", async () => {
+    await owner.maintenanceRequest.update({
+      where: { id: "request_1" },
+      data: { status: "APPROVED" },
+    });
+    await owner.visitSlot.createMany({
+      data: Array.from({ length: 25 }, (_, day) => ({
+        id: `later_${day}`,
+        organizationId: "org_a",
+        partnerId: "partner_1",
+        startsAt: new Date(Date.UTC(2031, 1, day + 1, 9)),
+        endsAt: new Date(Date.UTC(2031, 1, day + 1, 10)),
+      })),
+    });
+    const llm = scripted(
+      reply.tool("bookVisit", { requestId: "request_1", slotId: "later_24" }),
+      reply.text("Booked."),
+    );
+    const { events } = await send(llm, "Book the last one");
+
+    expect(events.some((e) => e.type === "confirm")).toBe(true);
+    await expect(owner.visitSlot.findUnique({ where: { id: "later_24" } })).resolves.toMatchObject({
+      requestId: null,
+    });
+  });
+
+  it("makes none of the changes when one of them cannot be offered", async () => {
+    const llm = scripted(
+      {
+        ...reply.tool("createRequest", newRequest),
+        toolCalls: [
+          ...reply.tool("createRequest", newRequest).toolCalls,
+          ...reply.tool("bookVisit", { requestId: "request_1", slotId: "slot_free" }).toolCalls,
+        ],
+      },
+      reply.text("One of those is not possible."),
+    );
+    const { events } = await send(llm, "Report it and book a visit");
+
+    expect(events.some((e) => e.type === "confirm")).toBe(false);
+    expect(await count()).toBe(0);
+    const results = JSON.stringify(llm.requests[1].messages.at(-1));
+    expect(results).toContain("cannot be booked");
+    expect(results).toContain("on its own");
   });
 
   it("skips the question when the change could not happen", async () => {

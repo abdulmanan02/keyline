@@ -55,17 +55,24 @@ export async function removeSlot(tx: Tx, actor: Actor, slotId: string) {
   if (count === 0) throw new DomainError("Only an unbooked time of yours can be removed");
 }
 
+/** A time still open for booking. Listing, confirming and booking all use this one rule. */
+const freeSlot = (actor: Actor, partnerId: string) => ({
+  organizationId: actor.organizationId,
+  partnerId,
+  requestId: null,
+  startsAt: { gt: new Date() },
+});
+
+export function findFreeSlot(tx: Tx, actor: Actor, partnerId: string, slotId: string) {
+  return tx.visitSlot.findFirst({ where: { id: slotId, ...freeSlot(actor, partnerId) } });
+}
+
 /** The future times the assigned partner is still free. */
 export async function listFreeSlots(tx: Tx, actor: Actor, requestId: string) {
   const request = await findRequest(tx, actor, requestId);
   if (!request.partnerId) return [];
   return tx.visitSlot.findMany({
-    where: {
-      organizationId: actor.organizationId,
-      partnerId: request.partnerId,
-      requestId: null,
-      startsAt: { gt: new Date() },
-    },
+    where: freeSlot(actor, request.partnerId),
     orderBy: { startsAt: "asc" },
     take: 20,
   });
@@ -91,12 +98,7 @@ export async function bookVisit(
   // index on requestId stops one request taking two.
   const { count } = await tx.visitSlot
     .updateMany({
-      where: {
-        id: slotId,
-        partnerId: request.partnerId,
-        requestId: null,
-        startsAt: { gt: new Date() },
-      },
+      where: { id: slotId, ...freeSlot(actor, request.partnerId) },
       data: { requestId, bookedAt: new Date() },
     })
     .catch((error: unknown) => {

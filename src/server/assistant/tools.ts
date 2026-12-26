@@ -2,7 +2,7 @@ import { Prisma, RequestCategory, RequestStatus, type Priority, type Role } from
 import { z } from "zod";
 
 import { DomainError } from "@/lib/errors";
-import { formatDateTime } from "@/lib/labels";
+import { formatDateTime, label } from "@/lib/labels";
 import type { Tool, ToolCall, ToolResult } from "@/lib/llm/types";
 import { logger } from "@/lib/logger";
 import { canTransition } from "@/lib/request-status";
@@ -14,7 +14,7 @@ import {
   listUnitsForNewRequest,
   newRequestInput,
 } from "@/server/requests";
-import { bookingInput, bookVisit, listFreeSlots } from "@/server/visits";
+import { bookingInput, bookVisit, findFreeSlot, listFreeSlots } from "@/server/visits";
 
 type Tx = Prisma.TransactionClient;
 
@@ -130,7 +130,8 @@ export const TOOLS = {
     roles: CAN_ACT,
     async confirm(tx, actor, { requestId, slotId }) {
       const request = await findRequest(tx, actor, requestId);
-      const slot = (await listFreeSlots(tx, actor, requestId)).find((s) => s.id === slotId);
+      // Looked up by id: the listing is capped, and whatever can be booked must be describable.
+      const slot = request.partnerId && (await findFreeSlot(tx, actor, request.partnerId, slotId));
       if (!canTransition(actor.role, request.status, "SCHEDULED", "booking") || !slot) {
         throw new DomainError("That time cannot be booked for this request");
       }
@@ -149,7 +150,10 @@ export const TOOLS = {
     roles: CAN_ACT,
     async confirm(tx, actor, input) {
       const unit = await resolveUnit(tx, actor, input.unitId);
-      return `Raise a ${input.priority.toLowerCase()} priority request for ${unitName(unit)}: "${input.title}"`;
+      const what = `Raise a ${input.priority.toLowerCase()} priority request for ${unitName(unit)}`;
+      // The model wrote all of this, so show everything that will be saved.
+      const details = input.description === input.title ? "" : ` Details: ${input.description}`;
+      return `${what}: "${input.title}" (${label(input.category)}).${details}`;
     },
     async run(tx, actor, { unitId, ...input }) {
       const unit = await resolveUnit(tx, actor, unitId);
