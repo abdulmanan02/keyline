@@ -26,6 +26,10 @@ variables set in the shell, create the tables and roles:
 pnpm db:deploy
 ```
 
+On Supabase, which has not been tried, the pooled connection strings use names such as
+`keyline_app.<project>`; those are accepted. Turn its Data API off. It would otherwise offer the
+tables that have no policies, users and sessions among them, to anyone with the project's public key.
+
 Run it again after each release that adds a migration. It is deliberately not part of the build, so
 a preview build cannot change the production database.
 

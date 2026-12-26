@@ -18,7 +18,8 @@ async function main() {
     for (const [variable, role] of ROLES) {
       const url = new URL(required(variable));
       const password = decodeURIComponent(url.password);
-      if (url.username !== role || !password) {
+      // Supabase's pooler adds the project to the name: "keyline_app.<project>".
+      if (url.username.split(".")[0] !== role || !password) {
         throw new Error(`${variable} must use the ${role} role with a password`);
       }
       // ALTER ROLE takes no bind parameters, so let PostgreSQL quote the values.
